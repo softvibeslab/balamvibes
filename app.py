@@ -321,10 +321,16 @@ def detect_keywords(query):
     
     return detected
 
-def filter_opportunities_by_month(opportunities, year=2024, month=11):
-    """Filtrar oportunidades por mes específico usando fecha de cierre (dateWon, wonDate, lastStatusChangeAt, etc.)"""
+def filter_opportunities_by_month(opportunities, year=None, month=None):
+    """Filtrar oportunidades por mes específico usando lastStatusChangeAt (fecha de cierre)"""
     from datetime import datetime
     import calendar
+    
+    # Si no se especifica año/mes, usar el mes actual
+    if year is None or month is None:
+        now = datetime.now()
+        year = now.year
+        month = now.month
     
     # Calcular primer y último día del mes
     first_day = datetime(year, month, 1)
@@ -333,21 +339,22 @@ def filter_opportunities_by_month(opportunities, year=2024, month=11):
     
     filtered = []
     for opp in opportunities:
-        # Buscar campo de fecha - puede ser dateWon, wonDate, lastStatusChangeAt, etc.
-        date_str = opp.get('dateWon') or opp.get('wonDate') or opp.get('lastStatusChangeAt') or opp.get('updatedAt')
+        # GHL usa 'lastStatusChangeAt' como fecha de cierre para status="won"
+        date_str = opp.get('lastStatusChangeAt')
         
         if date_str:
             try:
-                # Parsear fecha (formato ISO: 2024-11-15T10:30:00Z)
+                # Parsear fecha (formato ISO: 2025-10-22T19:17:35.464Z)
                 if isinstance(date_str, str):
-                    # Remover 'Z' al final si existe
-                    date_str = date_str.replace('Z', '+00:00')
-                    opp_date = datetime.fromisoformat(date_str.split('.')[0])  # Ignorar milisegundos
+                    # Remover 'Z' y milisegundos
+                    date_str = date_str.replace('Z', '').split('.')[0]
+                    opp_date = datetime.fromisoformat(date_str)
                     
                     # Verificar si está en el rango del mes
                     if first_day <= opp_date <= last_day:
+                        opp['_parsed_date'] = opp_date.strftime('%Y-%m-%d')
                         filtered.append(opp)
-            except (ValueError, AttributeError):
+            except (ValueError, AttributeError) as e:
                 continue
     
     return filtered
@@ -371,16 +378,16 @@ def fetch_ghl_context(ghl_client, keywords, query):
                 if won_opps and not won_opps.get('error'):
                     all_won = won_opps.get('opportunities', won_opps.get('data', []))
                     
-                    # Si pregunta por este mes, filtrar por noviembre 2024
+                    # Si pregunta por este mes, filtrar por mes actual
                     if is_this_month:
                         from datetime import datetime
-                        current_month = datetime.now().month
-                        current_year = datetime.now().year
-                        context_data['won_opportunities'] = filter_opportunities_by_month(all_won, current_year, current_month)
-                        context_data['note'] = f"Ventas filtradas para {current_year}-{current_month:02d}"
+                        now = datetime.now()
+                        filtered_won = filter_opportunities_by_month(all_won, year=now.year, month=now.month)
+                        context_data['won_opportunities'] = filtered_won
+                        context_data['filter_info'] = f"Filtrado por: {now.strftime('%B %Y')} ({len(filtered_won)} de {len(all_won)} ventas totales)"
                     else:
                         context_data['won_opportunities'] = all_won
-                        context_data['note'] = "Todas las ventas históricas"
+                        context_data['filter_info'] = f"Todas las ventas históricas ({len(all_won)} ventas)"
                 
                 # También obtener todas para contexto (pero no las envíes si pregunta solo por won)
                 if not is_this_month:
@@ -506,6 +513,10 @@ def summarize_ghl_data(context_data, user_name):
         all_opps = context_data['all_opportunities']
         summary += f"\n📊 CONTEXTO GENERAL:\n"
         summary += f"- Total de oportunidades en sistema: {len(all_opps)}\n"
+    
+    # Mostrar información de filtrado
+    if 'filter_info' in context_data:
+        summary += f"\n🔍 FILTRO APLICADO:\n{context_data['filter_info']}\n"
     
     if 'team_summary' in context_data:
         summary += f"\n👥 RESUMEN DEL EQUIPO:\n{json.dumps(context_data['team_summary'], indent=2, ensure_ascii=False)}\n"
