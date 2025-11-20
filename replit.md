@@ -27,11 +27,16 @@ Preferred communication style: Simple, everyday language.
 
 **Approach**: In-memory user database (dictionary-based)
 - **Current Implementation**: Hardcoded user credentials in USERS_DB dictionary
-- **Users**: 5 brokers (mafer.cienfuegos, mariano.molina, carlos.mendez, gonzalo.caro, jaqueline.selvadentro)
+- **Users**: 18 total users including:
+  - **ACCOUNT-USER**: Mafer Cienfuegos, Mariano Molina, Jaqueline Selvadentro, Pablo Saracho (brokers/sales users)
+  - **ACCOUNT-ADMIN**: Clara Martinez, Gonzalo Caro, Luis Paez (2 accounts), Maria VM, Marxeting Agency, Omar Curi, Roger GV, Salvador Olague, Selvadentro Tulum, Ty Stevens, What Snap
+  - **AGENCY-ADMIN**: Carlos Martinez
+  - **AGENCY-OWNER**: Juan Esteban Camara Camara
+  - **ADMIN**: Administrador Selvadentro (admin.selvadentro) - special system admin with team-wide access
 - **Security Considerations**: ⚠️ Plaintext password storage and hardcoded API tokens in source code (suitable only for development/demo)
   - **TODO for Production**: Move credentials to environment variables or secure secrets manager
   - **Security Risk**: Current implementation exposes sensitive credentials in version control
-- **User Properties**: Each user has associated GoHighLevel API credentials (token, location_id, user_id)
+- **User Properties**: Each user has associated GoHighLevel API credentials (token, location_id, user_id), email, and user_type classification
 - **Limitation**: No persistence - user data resets on application restart
 
 ## AI Integration
