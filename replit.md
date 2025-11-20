@@ -1,6 +1,6 @@
 # Overview
 
-This is a Streamlit-based web application that serves as a CRM interface for GoHighLevel integration. The application provides user authentication and allows multiple users to interact with GoHighLevel's API for managing contacts, tasks, and other CRM operations. The app uses Claude AI (Anthropic) to potentially power intelligent features or conversational interfaces for CRM management.
+This is a Streamlit-based web application that serves as a CRM interface for GoHighLevel integration. The application provides user authentication and allows 5 brokers (guardianes) to interact with GoHighLevel's API for managing contacts, tasks, and opportunities. The app features "Balam" - a mystical AI guardian assistant powered by Claude AI (Anthropic) that uses conscious vocabulary and maintains an inspirational tone aligned with the Selvadentro Tulum brand identity.
 
 # User Preferences
 
@@ -27,7 +27,10 @@ Preferred communication style: Simple, everyday language.
 
 **Approach**: In-memory user database (dictionary-based)
 - **Current Implementation**: Hardcoded user credentials in USERS_DB dictionary
-- **Security Considerations**: Plaintext password storage (suitable only for development/demo)
+- **Users**: 5 brokers (mafer.cienfuegos, mariano.molina, carlos.mendez, gonzalo.caro, jaqueline.selvadentro)
+- **Security Considerations**: ⚠️ Plaintext password storage and hardcoded API tokens in source code (suitable only for development/demo)
+  - **TODO for Production**: Move credentials to environment variables or secure secrets manager
+  - **Security Risk**: Current implementation exposes sensitive credentials in version control
 - **User Properties**: Each user has associated GoHighLevel API credentials (token, location_id, user_id)
 - **Limitation**: No persistence - user data resets on application restart
 
@@ -75,6 +78,39 @@ Preferred communication style: Simple, everyday language.
 
 ## Configuration Management
 
-- Environment variables likely used for sensitive data (API keys)
-- Hardcoded configuration for user credentials (development/demo setup)
-- Reference to .env.example suggests environment-based configuration pattern
+- Environment variables used for ANTHROPIC_API_KEY and DATABASE_URL
+- ⚠️ Hardcoded configuration for user credentials and GHL tokens (development/demo setup)
+- Streamlit theme configuration in `.streamlit/config.toml` with Selvadentro brand colors
+
+# Recent Changes (November 20, 2025)
+
+## Design Customization
+- **Brand Identity**: Applied Selvadentro Tulum visual identity
+  - Color Palette: Primary green (#4A7C59), beige backgrounds (#F5F1E8, #E8E0D5), earth tones
+  - Logo Integration: Selvadentro logo displayed on login page and sidebar
+  - Custom theme configured in `.streamlit/config.toml`
+- **UI Enhancements**: 
+  - Centered logo and title on login page
+  - Logo in header and sidebar for brand consistency
+  - Color-coded headings matching brand palette
+
+## New Commands & Features
+- **Additional Commands**:
+  - `/resumen_semanal`: Weekly performance summary with trends
+  - `/top_leads`: List of top opportunities/leads prioritized by value
+  - `/eventos_hoy`: Today's calendar events and appointments
+  - (Existing: `/estrategia` for daily strategy, `/resumen` for current performance)
+- **PDF Export**: Download button in sidebar to export strategy plans and reports as PDF documents
+- **Enhanced Command Detection**: Natural language triggers for commands (e.g., "cómo voy", "métricas" triggers /resumen)
+
+## Vocabulary & Personality
+- **Conscious Vocabulary**: Balam enforced to use:
+  - "santuario" instead of "lote" (lot/property)
+  - "guardián" instead of "propietario" (owner)
+- **Personality**: Mystical, inspirational tone reflecting Tulum's spiritual essence
+- **Name**: "Balam" - mystical guardian character from Mayan tradition
+
+## Technical Improvements
+- Database persistence for chat history and user metrics
+- Robust error handling for GHL API responses (variable structure handling)
+- Sidebar always expanded by default for better UX

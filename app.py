@@ -24,36 +24,36 @@ DEFAULT_MODEL_STR = "claude-sonnet-4-20250514"
 # </important_do_not_delete>
 
 USERS_DB = {
-    "mafer": {
-        "password": "pass123",
+    "mafer.cienfuegos": {
+        "password": "mafer123",
         "name": "Mafer Cienfuegos",
         "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "jVFCuWoAZEFJ7x85sJTz"
     },
-    "mariano": {
-        "password": "pass456",
+    "mariano.molina": {
+        "password": "mariano123",
         "name": "Mariano Molina",
         "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "NbVUWwCOFUA5phlcZpGm"
     },
-    "carlos": {
-        "password": "pass789",
-        "name": "Carlos Martinez",
+    "carlos.mendez": {
+        "password": "carlos123",
+        "name": "Carlos Méndez",
         "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "gDXm4rIB6In8qkt5uzJY"
     },
-    "gonzalo": {
-        "password": "pass101",
+    "gonzalo.caro": {
+        "password": "gonzalo123",
         "name": "Gonzalo Caro",
         "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "UZa6pmz2KCBTAXgEGXE8"
     },
-    "jaqueline": {
-        "password": "pass112",
+    "jaqueline.selvadentro": {
+        "password": "jaqueline123",
         "name": "Jaqueline Selvadentro",
         "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
