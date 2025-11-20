@@ -417,6 +417,61 @@ FORMATO DE RESPUESTAS:
 
 Recuerda: Eres un asesor que combina sabiduría ancestral con estrategia de ventas moderna para ayudar a los guardianes de Selvadentro a cumplir su misión."""
 
+def summarize_ghl_data(context_data, user_name):
+    """Resumir datos de GHL para reducir tokens enviados a Claude"""
+    summary = f"\n\nDATOS DE GOHIGHLEVEL DEL USUARIO {user_name}:\n"
+    
+    # Resumir oportunidades ganadas
+    if 'won_opportunities' in context_data:
+        won_opps = context_data['won_opportunities']
+        total_won_value = sum(opp.get('monetaryValue', 0) for opp in won_opps)
+        summary += f"\n📊 VENTAS GANADAS:\n"
+        summary += f"- Total: {len(won_opps)} ventas cerradas\n"
+        summary += f"- Valor total: ${total_won_value:,.2f}\n"
+        summary += f"- Top 5 ventas:\n"
+        for opp in sorted(won_opps, key=lambda x: x.get('monetaryValue', 0), reverse=True)[:5]:
+            summary += f"  • {opp.get('name', 'Sin nombre')}: ${opp.get('monetaryValue', 0):,.2f}\n"
+    
+    # Resumir oportunidades perdidas
+    if 'lost_opportunities' in context_data:
+        lost_opps = context_data['lost_opportunities']
+        summary += f"\n❌ OPORTUNIDADES PERDIDAS:\n"
+        summary += f"- Total: {len(lost_opps)} oportunidades perdidas\n"
+    
+    # Resumir todas las oportunidades (limitar a top 15)
+    if 'opportunities' in context_data:
+        opps = context_data['opportunities']
+        summary += f"\n📋 OPORTUNIDADES ACTIVAS:\n"
+        summary += f"- Total: {len(opps)} oportunidades\n"
+        
+        # Contar por status
+        by_status = {}
+        for opp in opps:
+            status = opp.get('status', 'unknown')
+            by_status[status] = by_status.get(status, 0) + 1
+        summary += f"- Por status: {', '.join(f'{k}: {v}' for k, v in by_status.items())}\n"
+        
+        # Top 10 por valor
+        summary += f"- Top 10 oportunidades:\n"
+        for opp in sorted(opps, key=lambda x: x.get('monetaryValue', 0), reverse=True)[:10]:
+            summary += f"  • {opp.get('name', 'Sin nombre')}: ${opp.get('monetaryValue', 0):,.2f} ({opp.get('status', 'unknown')})\n"
+    
+    if 'all_opportunities' in context_data:
+        all_opps = context_data['all_opportunities']
+        summary += f"\n📊 CONTEXTO GENERAL:\n"
+        summary += f"- Total de oportunidades en sistema: {len(all_opps)}\n"
+    
+    if 'team_summary' in context_data:
+        summary += f"\n👥 RESUMEN DEL EQUIPO:\n{json.dumps(context_data['team_summary'], indent=2, ensure_ascii=False)}\n"
+    
+    if 'team_performance' in context_data:
+        summary += f"\n📈 RENDIMIENTO DEL EQUIPO:\n{json.dumps(context_data['team_performance'], indent=2, ensure_ascii=False)}\n"
+    
+    if 'kpi_metrics' in context_data:
+        summary += f"\n🎯 KPIs CRÍTICOS:\n{json.dumps(context_data['kpi_metrics'], indent=2, ensure_ascii=False)}\n"
+    
+    return summary
+
 def get_ai_response(user_query, context_data, chat_history, user_name):
     anthropic_key = os.environ.get('ANTHROPIC_API_KEY')
     if not anthropic_key:
@@ -424,15 +479,16 @@ def get_ai_response(user_query, context_data, chat_history, user_name):
     
     client = Anthropic(api_key=anthropic_key)
     
+    # Resumir datos en lugar de enviar JSON completo
     context_message = ""
     if context_data:
-        context_message = f"\n\nDATOS DE GOHIGHLEVEL DEL USUARIO {user_name}:\n"
-        for key, value in context_data.items():
-            if value:
-                context_message += f"\n{key.upper()}:\n{json.dumps(value, indent=2, ensure_ascii=False)}\n"
+        context_message = summarize_ghl_data(context_data, user_name)
+    
+    # Limitar historial a últimos 6 mensajes (3 intercambios)
+    recent_history = chat_history[-6:] if len(chat_history) > 6 else chat_history
     
     messages = []
-    for msg in chat_history:
+    for msg in recent_history:
         messages.append({
             "role": msg["role"],
             "content": msg["content"]
@@ -450,7 +506,7 @@ def get_ai_response(user_query, context_data, chat_history, user_name):
     try:
         response = client.messages.create(
             model=DEFAULT_MODEL_STR,
-            max_tokens=4096,
+            max_tokens=2048,
             system=get_balam_system_prompt(),
             messages=messages
         )
