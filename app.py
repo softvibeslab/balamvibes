@@ -307,7 +307,7 @@ class GHLClient:
 def detect_keywords(query):
     query_lower = query.lower()
     keywords = {
-        'opportunities': ['lead', 'leads', 'oportunidad', 'oportunidades', 'opportunity', 'opportunities', 'deal', 'deals'],
+        'opportunities': ['lead', 'leads', 'oportunidad', 'oportunidades', 'opportunity', 'opportunities', 'deal', 'deals', 'venta', 'ventas', 'sale', 'sales', 'cerrado', 'cerrada', 'cerradas', 'cerrados', 'ganado', 'ganada', 'ganadas', 'ganados', 'won', 'perdido', 'perdida', 'perdidas', 'perdidos', 'lost', 'conversión', 'conversion', 'conversiones', 'conversions'],
         'pipeline': ['pipeline', 'embudo', 'funnel', 'etapa', 'stage'],
         'contacts': ['contacto', 'contactos', 'contact', 'contacts', 'cliente', 'clientes', 'guardián', 'guardianes'],
         'calendar': ['calendario', 'calendar', 'evento', 'eventos', 'event', 'events', 'cita', 'citas', 'zoom', 'reunión', 'reunion'],
