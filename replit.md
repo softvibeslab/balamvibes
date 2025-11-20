@@ -84,6 +84,25 @@ Preferred communication style: Simple, everyday language.
 
 # Recent Changes (November 20, 2025)
 
+## Admin User Implementation (Latest)
+- **Admin User**: Created admin.selvadentro with full team access
+  - Credentials: admin.selvadentro / admin2025 (is_admin: true)
+  - Can view aggregated data for all 5 brokers
+- **Admin Commands**:
+  - `/dashboard_general`: Executive dashboard with team-wide metrics
+  - `/rendimiento_equipo`: Detailed team performance analysis
+  - `/kpis_criticos`: Critical business KPIs and pipeline values
+  - `/top_performers`: Best performing brokers comparison
+- **Security**: Admin commands are protected - brokers cannot access them
+- **UI Adaptation**:
+  - Admin sees "Panel de Administrador" in sidebar (vs "Acciones Rápidas" for brokers)
+  - Pre-configured executive suggestions: "¿Cuál es el valor total del pipeline?", etc.
+  - Professional/executive tone for admin vs mystical tone for brokers
+- **Data Optimization**:
+  - Limited queries to 30-50 opportunities to avoid token limits
+  - Pre-summarized data before sending to AI (counts, totals, top opportunities only)
+  - Prevents 400 errors from Anthropic due to prompt size
+
 ## Design Customization
 - **Brand Identity**: Applied Selvadentro Tulum visual identity
   - Color Palette: Primary green (#4A7C59), beige backgrounds (#F5F1E8, #E8E0D5), earth tones
