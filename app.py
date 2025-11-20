@@ -323,15 +323,37 @@ def detect_keywords(query):
 
 def fetch_ghl_context(ghl_client, keywords, query):
     context_data = {}
+    query_lower = query.lower()
     
     try:
+        # Detectar si la consulta es específicamente sobre ventas ganadas/cerradas
+        is_won_query = any(word in query_lower for word in ['ganada', 'ganadas', 'ganado', 'ganados', 'cerrada', 'cerradas', 'cerrado', 'cerrados', 'won', 'venta', 'ventas'])
+        is_lost_query = any(word in query_lower for word in ['perdida', 'perdidas', 'perdido', 'perdidos', 'lost'])
+        
         if 'opportunities' in keywords or 'pipeline' in keywords or 'strategy' in keywords:
-            opps = ghl_client.search_opportunities()
-            if opps and not opps.get('error'):
-                if 'opportunities' in opps:
-                    context_data['opportunities'] = opps['opportunities']
-                elif 'data' in opps:
-                    context_data['opportunities'] = opps['data']
+            # Si pregunta por ventas ganadas, filtrar por status="won"
+            if is_won_query and not is_lost_query:
+                won_opps = ghl_client.search_opportunities(status="won", limit=100)
+                if won_opps and not won_opps.get('error'):
+                    context_data['won_opportunities'] = won_opps.get('opportunities', won_opps.get('data', []))
+                
+                # También obtener todas para contexto
+                all_opps = ghl_client.search_opportunities(limit=100)
+                if all_opps and not all_opps.get('error'):
+                    context_data['all_opportunities'] = all_opps.get('opportunities', all_opps.get('data', []))
+            # Si pregunta por ventas perdidas
+            elif is_lost_query:
+                lost_opps = ghl_client.search_opportunities(status="lost", limit=100)
+                if lost_opps and not lost_opps.get('error'):
+                    context_data['lost_opportunities'] = lost_opps.get('opportunities', lost_opps.get('data', []))
+            # Si no, obtener todas las oportunidades normalmente
+            else:
+                opps = ghl_client.search_opportunities(limit=100)
+                if opps and not opps.get('error'):
+                    if 'opportunities' in opps:
+                        context_data['opportunities'] = opps['opportunities']
+                    elif 'data' in opps:
+                        context_data['opportunities'] = opps['data']
         
         if 'pipeline' in keywords or 'strategy' in keywords:
             pipelines = ghl_client.get_pipelines()
