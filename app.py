@@ -30,7 +30,7 @@ USERS_DB = {
         "email": "carloshmartinez.biz@gmail.com",
         "user_type": "AGENCY-ADMIN",
         "is_admin": False,
-        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_api_token": "pit-17aa73f9-a5de-4102-8750-5632d6c6dba3",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "gDXm4rIBBlnBqkt5uzJY"
     },
@@ -40,7 +40,7 @@ USERS_DB = {
         "email": "clara.marxeting@gmail.com",
         "user_type": "ACCOUNT-ADMIN",
         "is_admin": False,
-        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_api_token": "pit-17aa73f9-a5de-4102-8750-5632d6c6dba3",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "tWduuT0rn3qVlgWKJiRx"
     },
@@ -50,7 +50,7 @@ USERS_DB = {
         "email": "gonzalo.selvadentro@gmail.com",
         "user_type": "ACCOUNT-ADMIN",
         "is_admin": False,
-        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_api_token": "pit-17aa73f9-a5de-4102-8750-5632d6c6dba3",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "UZa6pmz2KCBTAXgEGXE8"
     },
@@ -60,7 +60,7 @@ USERS_DB = {
         "email": "crodriguez@selvadentrotulum.com",
         "user_type": "ACCOUNT-USER",
         "is_admin": False,
-        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_api_token": "pit-17aa73f9-a5de-4102-8750-5632d6c6dba3",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "vWerQ2MELDsCSFFKxkJQ"
     },
@@ -71,7 +71,7 @@ USERS_DB = {
         "phone": "+52 999 111 9277",
         "user_type": "AGENCY-OWNER",
         "is_admin": False,
-        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_api_token": "pit-17aa73f9-a5de-4102-8750-5632d6c6dba3",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "oMl1JU0hkLyWDhkTwCS"
     },
@@ -81,7 +81,7 @@ USERS_DB = {
         "email": "luis@whatsnap.ai",
         "user_type": "ACCOUNT-ADMIN",
         "is_admin": False,
-        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_api_token": "pit-17aa73f9-a5de-4102-8750-5632d6c6dba3",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "IDRYy2kJeYnt7sQhsXfa"
     },
@@ -91,7 +91,7 @@ USERS_DB = {
         "email": "supporr@whatsnap.ai",
         "user_type": "ACCOUNT-ADMIN",
         "is_admin": False,
-        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_api_token": "pit-17aa73f9-a5de-4102-8750-5632d6c6dba3",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "1SNwHCyKPl2ujvlZnTD6"
     },
@@ -101,7 +101,7 @@ USERS_DB = {
         "email": "mcienfuegos@selvadentrotulum.com",
         "user_type": "ACCOUNT-USER",
         "is_admin": False,
-        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_api_token": "pit-17aa73f9-a5de-4102-8750-5632d6c6dba3",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "jVFCuWoAZEFJ7x85sJTz"
     },
@@ -112,7 +112,7 @@ USERS_DB = {
         "phone": "+52 984 268 6215",
         "user_type": "ACCOUNT-ADMIN",
         "is_admin": False,
-        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_api_token": "pit-17aa73f9-a5de-4102-8750-5632d6c6dba3",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "vhdm6etm8bf1ntO6fg9g"
     },
@@ -122,7 +122,7 @@ USERS_DB = {
         "email": "mmolina@selvadentrotulum.com",
         "user_type": "ACCOUNT-USER",
         "is_admin": False,
-        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_api_token": "pit-17aa73f9-a5de-4102-8750-5632d6c6dba3",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "NbVUWwCOFUA5phlcZpGm"
     },
@@ -132,7 +132,7 @@ USERS_DB = {
         "email": "marxeting.biz@gmail.com",
         "user_type": "ACCOUNT-ADMIN",
         "is_admin": False,
-        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_api_token": "pit-17aa73f9-a5de-4102-8750-5632d6c6dba3",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "p5x13k9kFJj85OpQ1abk"
     },
@@ -143,7 +143,7 @@ USERS_DB = {
         "phone": "+52 999 335 5502",
         "user_type": "ACCOUNT-ADMIN",
         "is_admin": False,
-        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_api_token": "pit-17aa73f9-a5de-4102-8750-5632d6c6dba3",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "TKzZQuHqRG9x4upwpJx"
     },
@@ -153,7 +153,7 @@ USERS_DB = {
         "email": "psaracho@selvadentrotulum.com",
         "user_type": "ACCOUNT-USER",
         "is_admin": False,
-        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_api_token": "pit-17aa73f9-a5de-4102-8750-5632d6c6dba3",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "JWk2YNalQyKuRPFnBelC"
     },
@@ -163,7 +163,7 @@ USERS_DB = {
         "email": "rgarciavital@gmail.com",
         "user_type": "ACCOUNT-ADMIN",
         "is_admin": False,
-        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_api_token": "pit-17aa73f9-a5de-4102-8750-5632d6c6dba3",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "xpV3Pz9lNSFZs3AXhkFe"
     },
@@ -173,7 +173,7 @@ USERS_DB = {
         "email": "topsal.olague@gmail.com",
         "user_type": "ACCOUNT-ADMIN",
         "is_admin": False,
-        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_api_token": "pit-17aa73f9-a5de-4102-8750-5632d6c6dba3",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "SJ3nlkwrSwabUJQ8g1ti"
     },
@@ -183,7 +183,7 @@ USERS_DB = {
         "email": "selvadentromarketing@gmail.com",
         "user_type": "ACCOUNT-ADMIN",
         "is_admin": False,
-        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_api_token": "pit-17aa73f9-a5de-4102-8750-5632d6c6dba3",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "CztE6G4AkTVsmt5n2ENW"
     },
@@ -193,7 +193,7 @@ USERS_DB = {
         "email": "tothemaxbase@gmail.com",
         "user_type": "ACCOUNT-ADMIN",
         "is_admin": False,
-        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_api_token": "pit-17aa73f9-a5de-4102-8750-5632d6c6dba3",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "hqAMUirc1HnKrwTCgkDO"
     },
@@ -203,7 +203,7 @@ USERS_DB = {
         "email": "support@whatsnap.ai",
         "user_type": "ACCOUNT-ADMIN",
         "is_admin": False,
-        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_api_token": "pit-17aa73f9-a5de-4102-8750-5632d6c6dba3",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "YRLuyOgwwlN1S8iEGskn"
     },
@@ -213,7 +213,7 @@ USERS_DB = {
         "email": "admin@selvadentrotulum.com",
         "user_type": "ADMIN",
         "is_admin": True,
-        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_api_token": "pit-17aa73f9-a5de-4102-8750-5632d6c6dba3",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": None
     }
