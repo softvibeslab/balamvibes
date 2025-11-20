@@ -27,6 +27,7 @@ USERS_DB = {
     "mafer.cienfuegos": {
         "password": "mafer123",
         "name": "Mafer Cienfuegos",
+        "is_admin": False,
         "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "jVFCuWoAZEFJ7x85sJTz"
@@ -34,6 +35,7 @@ USERS_DB = {
     "mariano.molina": {
         "password": "mariano123",
         "name": "Mariano Molina",
+        "is_admin": False,
         "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "NbVUWwCOFUA5phlcZpGm"
@@ -41,6 +43,7 @@ USERS_DB = {
     "carlos.mendez": {
         "password": "carlos123",
         "name": "Carlos Méndez",
+        "is_admin": False,
         "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "gDXm4rIB6In8qkt5uzJY"
@@ -48,6 +51,7 @@ USERS_DB = {
     "gonzalo.caro": {
         "password": "gonzalo123",
         "name": "Gonzalo Caro",
+        "is_admin": False,
         "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "UZa6pmz2KCBTAXgEGXE8"
@@ -55,9 +59,18 @@ USERS_DB = {
     "jaqueline.selvadentro": {
         "password": "jaqueline123",
         "name": "Jaqueline Selvadentro",
+        "is_admin": False,
         "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "vWerQ2MELDsCSFFKxkJQ"
+    },
+    "admin.selvadentro": {
+        "password": "admin2025",
+        "name": "Administrador Selvadentro",
+        "is_admin": True,
+        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_location_id": "crN2IhAuOBAl7D8324yI",
+        "ghl_user_id": None
     }
 }
 
@@ -90,18 +103,35 @@ class GHLClient:
         except requests.exceptions.RequestException as e:
             return {"error": str(e), "message": "Error al conectar con GoHighLevel API"}
     
-    def search_opportunities(self, pipeline_id=None, status=None, limit=20):
+    def search_opportunities(self, pipeline_id=None, status=None, limit=20, assigned_to=None):
         params = {
             "location_id": self.location_id,
-            "assigned_to": self.user_id,
             "limit": limit
         }
+        
+        if assigned_to is not None:
+            params["assigned_to"] = assigned_to
+        elif self.user_id:
+            params["assigned_to"] = self.user_id
+            
         if pipeline_id:
             params["pipelineId"] = pipeline_id
         if status:
             params["status"] = status
         
         return self._make_request("GET", "/opportunities/search", params=params)
+    
+    def get_all_team_opportunities(self, user_ids, limit=100):
+        all_opportunities = []
+        for user_id in user_ids:
+            result = self.search_opportunities(assigned_to=user_id, limit=limit)
+            if result and not result.get('error'):
+                opps = result.get('opportunities', result.get('data', []))
+                if isinstance(opps, list):
+                    for opp in opps:
+                        opp['assigned_user_id'] = user_id
+                        all_opportunities.append(opp)
+        return all_opportunities
     
     def get_pipelines(self):
         params = {"locationId": self.location_id}
@@ -514,6 +544,230 @@ Si no hay eventos programados, sugiere actividades productivas para el día basa
     
     return get_ai_response(today_events_prompt, context_data, [], user_name)
 
+def get_admin_team_dashboard(ghl_client, user_name):
+    broker_ids = {
+        "jVFCuWoAZEFJ7x85sJTz": "Mafer Cienfuegos",
+        "NbVUWwCOFUA5phlcZpGm": "Mariano Molina",
+        "gDXm4rIB6In8qkt5uzJY": "Carlos Méndez",
+        "UZa6pmz2KCBTAXgEGXE8": "Gonzalo Caro",
+        "vWerQ2MELDsCSFFKxkJQ": "Jaqueline Selvadentro"
+    }
+    
+    context_data = {}
+    
+    try:
+        all_opps = ghl_client.get_all_team_opportunities(list(broker_ids.keys()), limit=30)
+        
+        summarized_data = {
+            "total_opportunities": len(all_opps),
+            "by_broker": {}
+        }
+        
+        for broker_id, broker_name in broker_ids.items():
+            broker_opps = [opp for opp in all_opps if opp.get('assigned_user_id') == broker_id]
+            summarized_data["by_broker"][broker_name] = {
+                "count": len(broker_opps),
+                "sample_opportunities": [
+                    {
+                        "name": opp.get('name', 'Sin nombre'),
+                        "status": opp.get('status', 'Sin status'),
+                        "monetary_value": opp.get('monetaryValue', 0)
+                    } for opp in broker_opps[:5]
+                ]
+            }
+        
+        context_data['team_summary'] = summarized_data
+        context_data['broker_mapping'] = broker_ids
+    except Exception as e:
+        context_data['error'] = f"Error al obtener datos del equipo: {str(e)}"
+    
+    dashboard_prompt = f"""Genera un dashboard ejecutivo completo para {user_name} (Administrador).
+
+Analiza todos los datos del equipo de brokers de Selvadentro:
+
+## 📊 Dashboard General del Equipo
+
+### Métricas Globales
+- Total de oportunidades activas en el equipo
+- Valor total del pipeline combinado
+- Tasa de conversión del equipo
+- Distribución de oportunidades por etapa
+
+### Rendimiento por Broker
+Para cada broker (Mafer, Mariano, Carlos, Gonzalo, Jaqueline):
+- Número de oportunidades activas
+- Valor total de su pipeline
+- Oportunidades en etapas avanzadas (próximas a cerrar)
+- Tasa de conversión individual
+
+### Top Performers
+- Broker con más oportunidades activas
+- Broker con mayor valor en pipeline
+- Broker con mejor tasa de conversión
+- Broker con más actividad reciente
+
+### KPIs Críticos
+- Velocidad promedio del pipeline (tiempo de conversión)
+- Porcentaje de oportunidades estancadas
+- Nuevos guardianes potenciales esta semana
+- Deals cerrados esta semana
+
+### Alertas y Recomendaciones
+- Oportunidades que necesitan atención urgente
+- Brokers que necesitan apoyo
+- Áreas de mejora del equipo
+- Estrategias para optimizar resultados
+
+Usa formato markdown profesional con tablas y visualización clara de datos."""
+    
+    return get_ai_response(dashboard_prompt, context_data, [], user_name)
+
+def get_admin_team_performance(ghl_client, user_name):
+    broker_ids = {
+        "jVFCuWoAZEFJ7x85sJTz": "Mafer Cienfuegos",
+        "NbVUWwCOFUA5phlcZpGm": "Mariano Molina",
+        "gDXm4rIB6In8qkt5uzJY": "Carlos Méndez",
+        "UZa6pmz2KCBTAXgEGXE8": "Gonzalo Caro",
+        "vWerQ2MELDsCSFFKxkJQ": "Jaqueline Selvadentro"
+    }
+    
+    context_data = {}
+    
+    try:
+        all_opps = ghl_client.get_all_team_opportunities(list(broker_ids.keys()), limit=30)
+        
+        summarized_data = {
+            "total_opportunities": len(all_opps),
+            "by_broker": {}
+        }
+        
+        for broker_id, broker_name in broker_ids.items():
+            broker_opps = [opp for opp in all_opps if opp.get('assigned_user_id') == broker_id]
+            total_value = sum(opp.get('monetaryValue', 0) for opp in broker_opps)
+            summarized_data["by_broker"][broker_name] = {
+                "count": len(broker_opps),
+                "total_value": total_value,
+                "top_opportunities": [
+                    {
+                        "name": opp.get('name', 'Sin nombre'),
+                        "status": opp.get('status', 'Sin status'),
+                        "value": opp.get('monetaryValue', 0)
+                    } for opp in sorted(broker_opps, key=lambda x: x.get('monetaryValue', 0), reverse=True)[:3]
+                ]
+            }
+        
+        context_data['team_performance'] = summarized_data
+        context_data['broker_mapping'] = broker_ids
+    except Exception as e:
+        context_data['error'] = f"Error al obtener datos: {str(e)}"
+    
+    performance_prompt = f"""Analiza el rendimiento detallado del equipo completo de brokers.
+
+## 📈 Análisis de Rendimiento del Equipo
+
+### Comparativa Individual
+Crea una tabla comparativa con:
+- Broker
+- Oportunidades totales
+- Valor pipeline ($)
+- Tasa conversión (%)
+- Actividad semanal
+- Ranking general
+
+### Análisis por Broker
+Para cada miembro del equipo, proporciona:
+1. **Fortalezas**: Qué está haciendo bien
+2. **Áreas de mejora**: Dónde puede mejorar
+3. **Oportunidades clave**: Sus mejores deals actuales
+4. **Recomendaciones**: Acciones específicas
+
+### Tendencias del Equipo
+- Momentum general (creciente/estable/decreciente)
+- Comparación con período anterior
+- Predicciones basadas en datos actuales
+
+### Plan de Acción
+- Objetivos del equipo para próxima semana
+- Distribución óptima de recursos
+- Áreas de capacitación necesarias
+
+Sé específico y basado en datos reales."""
+    
+    return get_ai_response(performance_prompt, context_data, [], user_name)
+
+def get_admin_critical_kpis(ghl_client, user_name):
+    broker_ids = {
+        "jVFCuWoAZEFJ7x85sJTz": "Mafer Cienfuegos",
+        "NbVUWwCOFUA5phlcZpGm": "Mariano Molina",
+        "gDXm4rIB6In8qkt5uzJY": "Carlos Méndez",
+        "UZa6pmz2KCBTAXgEGXE8": "Gonzalo Caro",
+        "vWerQ2MELDsCSFFKxkJQ": "Jaqueline Selvadentro"
+    }
+    
+    context_data = {}
+    
+    try:
+        all_opps = ghl_client.get_all_team_opportunities(list(broker_ids.keys()), limit=50)
+        
+        total_value = sum(opp.get('monetaryValue', 0) for opp in all_opps)
+        avg_deal_size = total_value / len(all_opps) if all_opps else 0
+        
+        kpi_summary = {
+            "total_opportunities": len(all_opps),
+            "total_pipeline_value": total_value,
+            "average_deal_size": avg_deal_size,
+            "brokers_count": len(broker_ids),
+            "avg_opportunities_per_broker": len(all_opps) / len(broker_ids) if broker_ids else 0,
+            "by_broker_summary": {}
+        }
+        
+        for broker_id, broker_name in broker_ids.items():
+            broker_opps = [opp for opp in all_opps if opp.get('assigned_user_id') == broker_id]
+            broker_value = sum(opp.get('monetaryValue', 0) for opp in broker_opps)
+            kpi_summary["by_broker_summary"][broker_name] = {
+                "opportunities": len(broker_opps),
+                "pipeline_value": broker_value
+            }
+        
+        context_data['kpi_metrics'] = kpi_summary
+    except Exception as e:
+        context_data['error'] = f"Error al obtener datos: {str(e)}"
+    
+    kpis_prompt = f"""Genera un reporte ejecutivo de KPIs críticos para {user_name}.
+
+## 🎯 KPIs Críticos del Negocio
+
+### KPIs de Ventas
+1. **Pipeline Value Total**: Valor total de oportunidades
+2. **Average Deal Size**: Tamaño promedio de transacción
+3. **Conversion Rate**: % de leads que se convierten en ventas
+4. **Win Rate**: % de oportunidades ganadas vs perdidas
+5. **Sales Velocity**: Tiempo promedio de ciclo de venta
+
+### KPIs de Productividad
+1. **Opportunities per Broker**: Promedio de oportunidades por broker
+2. **Activity Rate**: Nivel de actividad (llamadas, emails, reuniones)
+3. **Response Time**: Tiempo de respuesta a nuevos leads
+4. **Follow-up Rate**: % de seguimientos completados
+
+### KPIs de Calidad
+1. **Lead Quality Score**: Calidad de guardianes potenciales
+2. **Pipeline Health**: Distribución saludable en etapas
+3. **Stagnation Rate**: % de oportunidades estancadas >30 días
+4. **Drop-off Rate**: Tasa de abandono por etapa
+
+### Alertas Críticas
+- 🔴 KPIs por debajo del objetivo
+- 🟡 KPIs que necesitan atención
+- 🟢 KPIs sobresalientes
+
+### Recomendaciones Estratégicas
+Acciones inmediatas para mejorar los KPIs críticos.
+
+Calcula valores numéricos reales basados en los datos proporcionados."""
+    
+    return get_ai_response(kpis_prompt, context_data, [], user_name)
+
 def create_pdf_report(content, title, user_name):
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=letter)
@@ -559,6 +813,7 @@ def show_login_page():
                 st.session_state.logged_in = True
                 st.session_state.username = username
                 st.session_state.name = user_data["name"]
+                st.session_state.is_admin = user_data.get("is_admin", False)
                 st.session_state.ghl_api_token = user_data["ghl_api_token"]
                 st.session_state.ghl_location_id = user_data["ghl_location_id"]
                 st.session_state.ghl_user_id = user_data["ghl_user_id"]
@@ -600,14 +855,32 @@ def show_chat_interface():
         except:
             st.markdown("### 🌴 Selvadentro")
         st.divider()
-        st.header("⚡ Acciones Rápidas")
         
-        st.markdown("**Comandos Disponibles:**")
-        st.markdown("- `/estrategia` - Plan diario")
-        st.markdown("- `/resumen` - Resumen actual")
-        st.markdown("- `/resumen_semanal` - Resumen semanal")
-        st.markdown("- `/top_leads` - Top guardianes")
-        st.markdown("- `/eventos_hoy` - Agenda del día")
+        is_admin = st.session_state.get('is_admin', False)
+        
+        if is_admin:
+            st.header("👑 Panel de Administrador")
+            st.markdown("**Comandos Ejecutivos:**")
+            st.markdown("- `/dashboard_general` - Vista completa del equipo")
+            st.markdown("- `/rendimiento_equipo` - Análisis detallado")
+            st.markdown("- `/kpis_criticos` - KPIs del negocio")
+            st.markdown("- `/top_performers` - Mejores brokers")
+            
+            st.divider()
+            st.markdown("**💡 Sugerencias de Consulta:**")
+            st.markdown("- *¿Cuál es el valor total del pipeline?*")
+            st.markdown("- *¿Qué broker tiene mejor conversión?*")
+            st.markdown("- *¿Cuántas oportunidades tiene cada broker?*")
+            st.markdown("- *¿Qué deals necesitan atención urgente?*")
+            st.markdown("- *Dame un análisis comparativo del equipo*")
+        else:
+            st.header("⚡ Acciones Rápidas")
+            st.markdown("**Comandos Disponibles:**")
+            st.markdown("- `/estrategia` - Plan diario")
+            st.markdown("- `/resumen` - Resumen actual")
+            st.markdown("- `/resumen_semanal` - Resumen semanal")
+            st.markdown("- `/top_leads` - Top guardianes")
+            st.markdown("- `/eventos_hoy` - Agenda del día")
         
         st.divider()
         
@@ -617,41 +890,69 @@ def show_chat_interface():
             st.session_state.ghl_user_id
         )
         
-        if st.button("🎯 Plan Diario", use_container_width=True):
-            with st.spinner("Generando estrategia..."):
-                strategy = generate_daily_strategy(ghl_client_sidebar, st.session_state.name)
-                st.session_state.messages.append({
-                    "role": "assistant",
-                    "content": strategy
-                })
-                st.rerun()
-        
-        if st.button("📊 Resumen de Rendimiento", use_container_width=True):
-            with st.spinner("Generando resumen..."):
-                summary = generate_performance_summary(ghl_client_sidebar, st.session_state.name)
-                st.session_state.messages.append({
-                    "role": "assistant",
-                    "content": summary
-                })
-                st.rerun()
-        
-        if st.button("🏆 Top Guardianes", use_container_width=True):
-            with st.spinner("Analizando guardianes..."):
-                top_leads = get_top_leads(ghl_client_sidebar, st.session_state.name)
-                st.session_state.messages.append({
-                    "role": "assistant",
-                    "content": top_leads
-                })
-                st.rerun()
-        
-        if st.button("📅 Eventos de Hoy", use_container_width=True):
-            with st.spinner("Consultando agenda..."):
-                events = get_today_events(ghl_client_sidebar, st.session_state.name)
-                st.session_state.messages.append({
-                    "role": "assistant",
-                    "content": events
-                })
-                st.rerun()
+        if is_admin:
+            if st.button("📊 Dashboard General", use_container_width=True):
+                with st.spinner("Generando dashboard del equipo..."):
+                    dashboard = get_admin_team_dashboard(ghl_client_sidebar, st.session_state.name)
+                    st.session_state.messages.append({
+                        "role": "assistant",
+                        "content": dashboard
+                    })
+                    st.rerun()
+            
+            if st.button("📈 Rendimiento Equipo", use_container_width=True):
+                with st.spinner("Analizando rendimiento..."):
+                    performance = get_admin_team_performance(ghl_client_sidebar, st.session_state.name)
+                    st.session_state.messages.append({
+                        "role": "assistant",
+                        "content": performance
+                    })
+                    st.rerun()
+            
+            if st.button("🎯 KPIs Críticos", use_container_width=True):
+                with st.spinner("Calculando KPIs..."):
+                    kpis = get_admin_critical_kpis(ghl_client_sidebar, st.session_state.name)
+                    st.session_state.messages.append({
+                        "role": "assistant",
+                        "content": kpis
+                    })
+                    st.rerun()
+        else:
+            if st.button("🎯 Plan Diario", use_container_width=True):
+                with st.spinner("Generando estrategia..."):
+                    strategy = generate_daily_strategy(ghl_client_sidebar, st.session_state.name)
+                    st.session_state.messages.append({
+                        "role": "assistant",
+                        "content": strategy
+                    })
+                    st.rerun()
+            
+            if st.button("📊 Resumen de Rendimiento", use_container_width=True):
+                with st.spinner("Generando resumen..."):
+                    summary = generate_performance_summary(ghl_client_sidebar, st.session_state.name)
+                    st.session_state.messages.append({
+                        "role": "assistant",
+                        "content": summary
+                    })
+                    st.rerun()
+            
+            if st.button("🏆 Top Guardianes", use_container_width=True):
+                with st.spinner("Analizando guardianes..."):
+                    top_leads = get_top_leads(ghl_client_sidebar, st.session_state.name)
+                    st.session_state.messages.append({
+                        "role": "assistant",
+                        "content": top_leads
+                    })
+                    st.rerun()
+            
+            if st.button("📅 Eventos de Hoy", use_container_width=True):
+                with st.spinner("Consultando agenda..."):
+                    events = get_today_events(ghl_client_sidebar, st.session_state.name)
+                    st.session_state.messages.append({
+                        "role": "assistant",
+                        "content": events
+                    })
+                    st.rerun()
     
     st.divider()
     
@@ -662,7 +963,11 @@ def show_chat_interface():
     )
     
     if st.session_state.get('show_welcome', True):
-        welcome_msg = f"Bienvenido, {st.session_state.name}, guardián de Selvadentro... Hmm, ¿qué visión tienes hoy para tus guardianes potenciales?"
+        is_admin = st.session_state.get('is_admin', False)
+        if is_admin:
+            welcome_msg = f"Bienvenido, {st.session_state.name}. Como administrador, tengo acceso a todos los datos del equipo de Selvadentro. Puedo proporcionarte análisis ejecutivos, KPIs críticos, y comparativas entre brokers. ¿Qué información necesitas?"
+        else:
+            welcome_msg = f"Bienvenido, {st.session_state.name}, guardián de Selvadentro... Hmm, ¿qué visión tienes hoy para tus guardianes potenciales?"
         st.session_state.messages.append({
             "role": "assistant",
             "content": welcome_msg
@@ -686,7 +991,23 @@ def show_chat_interface():
             with st.spinner("Balam está reflexionando..."):
                 prompt_lower = prompt.lower().strip()
                 
-                if prompt_lower == "/estrategia":
+                is_admin = st.session_state.get('is_admin', False)
+                
+                if prompt_lower in ["/dashboard_general", "/rendimiento_equipo", "/kpis_criticos", "/top_performers"] or \
+                   "dashboard general" in prompt_lower or "rendimiento equipo" in prompt_lower or \
+                   "kpis criticos" in prompt_lower or "kpis críticos" in prompt_lower or \
+                   "top performers" in prompt_lower or "mejores brokers" in prompt_lower:
+                    if not is_admin:
+                        response = "⚠️ Este comando solo está disponible para administradores. Como guardián individual, puedes usar comandos como `/estrategia`, `/resumen`, `/top_leads` y `/eventos_hoy` para gestionar tus propias oportunidades."
+                    elif prompt_lower == "/dashboard_general" or "dashboard general" in prompt_lower or "dashboard del equipo" in prompt_lower:
+                        response = get_admin_team_dashboard(ghl_client, st.session_state.name)
+                    elif prompt_lower == "/rendimiento_equipo" or "rendimiento equipo" in prompt_lower or "rendimiento del equipo" in prompt_lower:
+                        response = get_admin_team_performance(ghl_client, st.session_state.name)
+                    elif prompt_lower == "/kpis_criticos" or "kpis criticos" in prompt_lower or "kpis críticos" in prompt_lower:
+                        response = get_admin_critical_kpis(ghl_client, st.session_state.name)
+                    elif prompt_lower == "/top_performers" or "top performers" in prompt_lower or "mejores brokers" in prompt_lower:
+                        response = get_admin_team_performance(ghl_client, st.session_state.name)
+                elif prompt_lower == "/estrategia":
                     response = generate_daily_strategy(ghl_client, st.session_state.name)
                 elif prompt_lower == "/resumen" or "resumen de rendimiento" in prompt_lower or "resumen de mi rendimiento" in prompt_lower:
                     response = generate_performance_summary(ghl_client, st.session_state.name)
@@ -700,7 +1021,25 @@ def show_chat_interface():
                     keywords = detect_keywords(prompt)
                     
                     context_data = {}
-                    if keywords:
+                    if is_admin and any(kw in prompt_lower for kw in ['equipo', 'brokers', 'todos', 'comparar', 'comparación', 'general', 'completo']):
+                        broker_ids = {
+                            "jVFCuWoAZEFJ7x85sJTz": "Mafer Cienfuegos",
+                            "NbVUWwCOFUA5phlcZpGm": "Mariano Molina",
+                            "gDXm4rIB6In8qkt5uzJY": "Carlos Méndez",
+                            "UZa6pmz2KCBTAXgEGXE8": "Gonzalo Caro",
+                            "vWerQ2MELDsCSFFKxkJQ": "Jaqueline Selvadentro"
+                        }
+                        all_opps = ghl_client.get_all_team_opportunities(list(broker_ids.keys()), limit=30)
+                        
+                        summarized_data = {"by_broker": {}}
+                        for broker_id, broker_name in broker_ids.items():
+                            broker_opps = [opp for opp in all_opps if opp.get('assigned_user_id') == broker_id]
+                            summarized_data["by_broker"][broker_name] = {
+                                "count": len(broker_opps),
+                                "total_value": sum(opp.get('monetaryValue', 0) for opp in broker_opps)
+                            }
+                        context_data['team_summary'] = summarized_data
+                    elif keywords:
                         context_data = fetch_ghl_context(ghl_client, keywords, prompt)
                     
                     chat_history = [msg for msg in st.session_state.messages[:-1]]
