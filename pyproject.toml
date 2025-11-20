@@ -5,6 +5,9 @@ description = "Add your description here"
 requires-python = ">=3.11"
 dependencies = [
     "anthropic>=0.74.1",
+    "plotly>=6.5.0",
+    "psycopg2-binary>=2.9.11",
+    "reportlab>=4.4.5",
     "requests>=2.32.5",
     "streamlit>=1.51.0",
 ]

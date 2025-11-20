@@ -2,6 +2,7 @@ modules = ["python-3.11"]
 
 [nix]
 channel = "stable-25_05"
+packages = ["freetype", "glibcLocales"]
 
 [deployment]
 deploymentTarget = "autoscale"
@@ -41,3 +42,7 @@ externalPort = 80
 [[ports]]
 localPort = 37001
 externalPort = 3000
+
+[[ports]]
+localPort = 37015
+externalPort = 3001

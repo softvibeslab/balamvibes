@@ -2,8 +2,16 @@ import streamlit as st
 import os
 import requests
 from anthropic import Anthropic
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
+from database import Database
+import plotly.graph_objects as go
+import plotly.express as px
+from reportlab.lib.pagesizes import letter
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.units import inch
+import io
 
 # <important_code_snippet_instructions>
 # The newest Anthropic model is "claude-sonnet-4-20250514", not "claude-3-7-sonnet-20250219", "claude-3-5-sonnet-20241022" nor "claude-3-sonnet-20240229". 
@@ -250,7 +258,11 @@ def get_ai_response(user_query, context_data, chat_history, user_name):
             messages=messages
         )
         
-        return response.content[0].text
+        for block in response.content:
+            if hasattr(block, 'text'):
+                return block.text
+        
+        return "Hmm... No recibí una respuesta clara de los espíritus de la sabiduría."
     except Exception as e:
         return f"Hmm... Parece que encontré un desafío al conectar con los espíritus de la sabiduría. Error: {str(e)}"
 
@@ -361,6 +373,167 @@ Usa emojis apropiados, formato markdown limpio con headers, listas y negritas. S
 NOTA: Si no hay datos disponibles o si hay errores al obtenerlos, indica al usuario que hay un problema con la conexión a GoHighLevel y proporciona recomendaciones generales."""
     
     return get_ai_response(summary_prompt, context_data, [], user_name)
+
+def generate_weekly_summary(ghl_client, user_name):
+    context_data = {}
+    
+    try:
+        opps = ghl_client.search_opportunities(limit=100)
+        if opps and not opps.get('error'):
+            if 'opportunities' in opps:
+                context_data['opportunities'] = opps['opportunities']
+            elif 'data' in opps:
+                context_data['opportunities'] = opps['data']
+        
+        contacts = ghl_client.search_contacts(limit=100)
+        if contacts and not contacts.get('error'):
+            if 'contacts' in contacts:
+                context_data['contacts'] = contacts['contacts']
+            elif 'data' in contacts:
+                context_data['contacts'] = contacts['data']
+    except Exception as e:
+        context_data['error'] = f"Error al obtener datos: {str(e)}"
+    
+    weekly_prompt = f"""Genera un resumen semanal completo para {user_name}.
+
+Analiza los datos de GoHighLevel y proporciona un informe ejecutivo en formato markdown:
+
+## 📅 Resumen Semanal
+
+### Logros de la Semana
+- Oportunidades cerradas/ganadas
+- Nuevos guardianes potenciales añadidos
+- Progreso en el pipeline
+
+### Métricas Clave
+- Tasa de conversión semanal
+- Actividad de contacto (emails, llamadas, mensajes)
+- Valor total de deals en proceso
+
+### Comparación con Semana Anterior
+- Tendencias positivas
+- Áreas que necesitan atención
+
+### Plan para la Próxima Semana
+- Objetivos específicos
+- Acciones prioritarias
+- Guardianes potenciales a los que dar seguimiento
+
+Usa formato markdown profesional con emojis apropiados."""
+    
+    return get_ai_response(weekly_prompt, context_data, [], user_name)
+
+def get_top_leads(ghl_client, user_name):
+    context_data = {}
+    
+    try:
+        opps = ghl_client.search_opportunities(limit=50)
+        if opps and not opps.get('error'):
+            if 'opportunities' in opps:
+                context_data['opportunities'] = opps['opportunities']
+            elif 'data' in opps:
+                context_data['opportunities'] = opps['data']
+        
+        contacts = ghl_client.search_contacts(limit=50)
+        if contacts and not contacts.get('error'):
+            if 'contacts' in contacts:
+                context_data['contacts'] = contacts['contacts']
+            elif 'data' in contacts:
+                context_data['contacts'] = contacts['data']
+    except Exception as e:
+        context_data['error'] = f"Error al obtener datos: {str(e)}"
+    
+    top_leads_prompt = f"""Analiza los datos de {user_name} e identifica los TOP guardianes potenciales.
+
+Proporciona un análisis detallado:
+
+## 🏆 Top Guardianes Potenciales
+
+Para cada uno de los top 5-10 guardianes potenciales, incluye:
+
+1. **Nombre y Contacto**
+2. **Etapa Actual del Pipeline**
+3. **Razón por la que están en el top** (valor potencial, engagement, cercanía a cerrar, etc.)
+4. **Próximos Pasos Recomendados** (acciones específicas)
+5. **Prioridad** (Alta/Media) y por qué
+
+### Criterios de Evaluación
+- Actividad reciente
+- Valor estimado del deal
+- Tiempo en el pipeline
+- Nivel de engagement
+
+Ordena por prioridad y sé específico con los datos reales."""
+    
+    return get_ai_response(top_leads_prompt, context_data, [], user_name)
+
+def get_today_events(ghl_client, user_name):
+    context_data = {}
+    
+    try:
+        now = datetime.now()
+        start_of_day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        end_of_day = now.replace(hour=23, minute=59, second=59, microsecond=999999)
+        
+        events = ghl_client.get_calendar_events(
+            start_time=start_of_day.isoformat(),
+            end_time=end_of_day.isoformat()
+        )
+        if events and not events.get('error'):
+            if 'events' in events:
+                context_data['events'] = events['events']
+            elif 'data' in events:
+                context_data['events'] = events['data']
+    except Exception as e:
+        context_data['error'] = f"Error al obtener datos: {str(e)}"
+    
+    today_events_prompt = f"""Analiza los eventos de hoy para {user_name}.
+
+Proporciona un resumen organizado:
+
+## 📆 Agenda de Hoy
+
+### Eventos Programados
+Lista todos los eventos del día con:
+- Hora
+- Título/Tipo de evento
+- Contacto o guardián potencial involucrado
+- Preparación recomendada
+
+### Prioridades para Hoy
+- Reuniones más importantes
+- Llamadas de seguimiento críticas
+- Tareas urgentes
+
+### Recordatorios
+- Qué preparar para cada reunión
+- Información clave del contacto
+- Objetivos de cada interacción
+
+Si no hay eventos programados, sugiere actividades productivas para el día basadas en el estado general del pipeline."""
+    
+    return get_ai_response(today_events_prompt, context_data, [], user_name)
+
+def create_pdf_report(content, title, user_name):
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=letter)
+    styles = getSampleStyleSheet()
+    story = []
+    
+    story.append(Paragraph(f"<b>{title}</b>", styles['Title']))
+    story.append(Spacer(1, 0.2*inch))
+    story.append(Paragraph(f"Guardián: {user_name}", styles['Normal']))
+    story.append(Paragraph(f"Fecha: {datetime.now().strftime('%d/%m/%Y %H:%M')}", styles['Normal']))
+    story.append(Spacer(1, 0.3*inch))
+    
+    for line in content.split('\n'):
+        if line.strip():
+            story.append(Paragraph(line, styles['Normal']))
+            story.append(Spacer(1, 0.1*inch))
+    
+    doc.build(story)
+    buffer.seek(0)
+    return buffer
 
 def show_login_page():
     st.title("🌴 Selvadentro CRM - Portal de Guardianes")
