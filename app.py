@@ -368,8 +368,29 @@ def fetch_ghl_context(ghl_client, keywords, query):
         is_won_query = any(word in query_lower for word in ['ganada', 'ganadas', 'ganado', 'ganados', 'cerrada', 'cerradas', 'cerrado', 'cerrados', 'won', 'venta', 'ventas'])
         is_lost_query = any(word in query_lower for word in ['perdida', 'perdidas', 'perdido', 'perdidos', 'lost'])
         
-        # Detectar si pregunta por "este mes" o mes específico
-        is_this_month = any(phrase in query_lower for phrase in ['este mes', 'del mes', 'en el mes', 'noviembre', 'mes actual'])
+        # Detectar si pregunta por un mes específico
+        from datetime import datetime
+        now = datetime.now()
+        target_month = None
+        target_year = now.year
+        
+        # Mapeo de nombres de meses a números
+        month_names = {
+            'enero': 1, 'febrero': 2, 'marzo': 3, 'abril': 4,
+            'mayo': 5, 'junio': 6, 'julio': 7, 'agosto': 8,
+            'septiembre': 9, 'octubre': 10, 'noviembre': 11, 'diciembre': 12
+        }
+        
+        # Buscar nombre de mes en la consulta
+        for month_name, month_num in month_names.items():
+            if month_name in query_lower:
+                target_month = month_num
+                break
+        
+        # Detectar "este mes" o "mes actual"
+        is_this_month = any(phrase in query_lower for phrase in ['este mes', 'del mes', 'en el mes', 'mes actual'])
+        if is_this_month and target_month is None:
+            target_month = now.month
         
         if 'opportunities' in keywords or 'pipeline' in keywords or 'strategy' in keywords:
             # Si pregunta por ventas ganadas, filtrar por status="won"
@@ -378,19 +399,19 @@ def fetch_ghl_context(ghl_client, keywords, query):
                 if won_opps and not won_opps.get('error'):
                     all_won = won_opps.get('opportunities', won_opps.get('data', []))
                     
-                    # Si pregunta por este mes, filtrar por mes actual
-                    if is_this_month:
-                        from datetime import datetime
-                        now = datetime.now()
-                        filtered_won = filter_opportunities_by_month(all_won, year=now.year, month=now.month)
+                    # Si pregunta por un mes específico, filtrar
+                    if target_month:
+                        filtered_won = filter_opportunities_by_month(all_won, year=target_year, month=target_month)
                         context_data['won_opportunities'] = filtered_won
-                        context_data['filter_info'] = f"Filtrado por: {now.strftime('%B %Y')} ({len(filtered_won)} de {len(all_won)} ventas totales)"
+                        month_names_es = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 
+                                         'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+                        context_data['filter_info'] = f"Filtrado por: {month_names_es[target_month]} {target_year} ({len(filtered_won)} de {len(all_won)} ventas totales)"
                     else:
                         context_data['won_opportunities'] = all_won
                         context_data['filter_info'] = f"Todas las ventas históricas ({len(all_won)} ventas)"
                 
-                # También obtener todas para contexto (pero no las envíes si pregunta solo por won)
-                if not is_this_month:
+                # También obtener todas para contexto (pero no las envíes si pregunta por mes específico)
+                if not target_month:
                     all_opps = ghl_client.search_opportunities(limit=100)
                     if all_opps and not all_opps.get('error'):
                         context_data['all_opportunities'] = all_opps.get('opportunities', all_opps.get('data', []))
