@@ -27,6 +27,7 @@ USERS_DB = {
     "mafer.cienfuegos": {
         "password": "mafer123",
         "name": "Mafer Cienfuegos",
+        "email": "mcienfuegos@selvadentrotulum.com",
         "is_admin": False,
         "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
@@ -35,14 +36,16 @@ USERS_DB = {
     "mariano.molina": {
         "password": "mariano123",
         "name": "Mariano Molina",
+        "email": "mmolina@selvadentrotulum.com",
         "is_admin": False,
         "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "NbVUWwCOFUA5phlcZpGm"
     },
-    "carlos.mendez": {
+    "carlos.martinez": {
         "password": "carlos123",
-        "name": "Carlos Méndez",
+        "name": "Carlos Martínez",
+        "email": "carloshmartinez.biz@gmail.com",
         "is_admin": False,
         "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
@@ -51,6 +54,7 @@ USERS_DB = {
     "gonzalo.caro": {
         "password": "gonzalo123",
         "name": "Gonzalo Caro",
+        "email": "gonzalo.selvadentro@gmail.com",
         "is_admin": False,
         "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
@@ -59,14 +63,52 @@ USERS_DB = {
     "jaqueline.selvadentro": {
         "password": "jaqueline123",
         "name": "Jaqueline Selvadentro",
+        "email": "crodriguez@selvadentrotulum.com",
         "is_admin": False,
         "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
         "ghl_user_id": "vWerQ2MELDsCSFFKxkJQ"
     },
+    "clara.martinez": {
+        "password": "clara123",
+        "name": "Clara Martínez",
+        "email": "clara.marxeting@gmail.com",
+        "is_admin": False,
+        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_location_id": "crN2IhAuOBAl7D8324yI",
+        "ghl_user_id": "tWduuT0rn3qVlgWKJiRx"
+    },
+    "juan.esteban": {
+        "password": "juanesteban123",
+        "name": "Juan Esteban Cámara Cámara",
+        "email": "d.general@selvadentrotulum.com",
+        "is_admin": False,
+        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_location_id": "crN2IhAuOBAl7D8324yI",
+        "ghl_user_id": "oMl1JU0hlkLyWDhkTwCS"
+    },
+    "luis.paez": {
+        "password": "luis123",
+        "name": "Luis Páez",
+        "email": "luis@whatsnap.ai",
+        "is_admin": False,
+        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_location_id": "crN2IhAuOBAl7D8324yI",
+        "ghl_user_id": "IDRYy2kJeYnt7sQhsXfa"
+    },
+    "maria.vm": {
+        "password": "maria123",
+        "name": "María VM",
+        "email": "recepcion@selvadentrotulum.com",
+        "is_admin": False,
+        "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
+        "ghl_location_id": "crN2IhAuOBAl7D8324yI",
+        "ghl_user_id": "vhdm6etm8bf1ntO6fg9g"
+    },
     "admin.selvadentro": {
         "password": "admin2025",
         "name": "Administrador Selvadentro",
+        "email": "admin@selvadentrotulum.com",
         "is_admin": True,
         "ghl_api_token": "pit-84d7687f-d43f-4434-9804-c671c669dd0f",
         "ghl_location_id": "crN2IhAuOBAl7D8324yI",
