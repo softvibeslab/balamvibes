@@ -321,6 +321,37 @@ def detect_keywords(query):
     
     return detected
 
+def filter_opportunities_by_month(opportunities, year=2024, month=11):
+    """Filtrar oportunidades por mes específico usando fecha de cierre (dateWon, wonDate, lastStatusChangeAt, etc.)"""
+    from datetime import datetime
+    import calendar
+    
+    # Calcular primer y último día del mes
+    first_day = datetime(year, month, 1)
+    last_day_num = calendar.monthrange(year, month)[1]
+    last_day = datetime(year, month, last_day_num, 23, 59, 59)
+    
+    filtered = []
+    for opp in opportunities:
+        # Buscar campo de fecha - puede ser dateWon, wonDate, lastStatusChangeAt, etc.
+        date_str = opp.get('dateWon') or opp.get('wonDate') or opp.get('lastStatusChangeAt') or opp.get('updatedAt')
+        
+        if date_str:
+            try:
+                # Parsear fecha (formato ISO: 2024-11-15T10:30:00Z)
+                if isinstance(date_str, str):
+                    # Remover 'Z' al final si existe
+                    date_str = date_str.replace('Z', '+00:00')
+                    opp_date = datetime.fromisoformat(date_str.split('.')[0])  # Ignorar milisegundos
+                    
+                    # Verificar si está en el rango del mes
+                    if first_day <= opp_date <= last_day:
+                        filtered.append(opp)
+            except (ValueError, AttributeError):
+                continue
+    
+    return filtered
+
 def fetch_ghl_context(ghl_client, keywords, query):
     context_data = {}
     query_lower = query.lower()
@@ -330,17 +361,32 @@ def fetch_ghl_context(ghl_client, keywords, query):
         is_won_query = any(word in query_lower for word in ['ganada', 'ganadas', 'ganado', 'ganados', 'cerrada', 'cerradas', 'cerrado', 'cerrados', 'won', 'venta', 'ventas'])
         is_lost_query = any(word in query_lower for word in ['perdida', 'perdidas', 'perdido', 'perdidos', 'lost'])
         
+        # Detectar si pregunta por "este mes" o mes específico
+        is_this_month = any(phrase in query_lower for phrase in ['este mes', 'del mes', 'en el mes', 'noviembre', 'mes actual'])
+        
         if 'opportunities' in keywords or 'pipeline' in keywords or 'strategy' in keywords:
             # Si pregunta por ventas ganadas, filtrar por status="won"
             if is_won_query and not is_lost_query:
                 won_opps = ghl_client.search_opportunities(status="won", limit=100)
                 if won_opps and not won_opps.get('error'):
-                    context_data['won_opportunities'] = won_opps.get('opportunities', won_opps.get('data', []))
+                    all_won = won_opps.get('opportunities', won_opps.get('data', []))
+                    
+                    # Si pregunta por este mes, filtrar por noviembre 2024
+                    if is_this_month:
+                        from datetime import datetime
+                        current_month = datetime.now().month
+                        current_year = datetime.now().year
+                        context_data['won_opportunities'] = filter_opportunities_by_month(all_won, current_year, current_month)
+                        context_data['note'] = f"Ventas filtradas para {current_year}-{current_month:02d}"
+                    else:
+                        context_data['won_opportunities'] = all_won
+                        context_data['note'] = "Todas las ventas históricas"
                 
-                # También obtener todas para contexto
-                all_opps = ghl_client.search_opportunities(limit=100)
-                if all_opps and not all_opps.get('error'):
-                    context_data['all_opportunities'] = all_opps.get('opportunities', all_opps.get('data', []))
+                # También obtener todas para contexto (pero no las envíes si pregunta solo por won)
+                if not is_this_month:
+                    all_opps = ghl_client.search_opportunities(limit=100)
+                    if all_opps and not all_opps.get('error'):
+                        context_data['all_opportunities'] = all_opps.get('opportunities', all_opps.get('data', []))
             # Si pregunta por ventas perdidas
             elif is_lost_query:
                 lost_opps = ghl_client.search_opportunities(status="lost", limit=100)
