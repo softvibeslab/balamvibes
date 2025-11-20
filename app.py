@@ -536,12 +536,17 @@ def create_pdf_report(content, title, user_name):
     return buffer
 
 def show_login_page():
-    st.title("🌴 Selvadentro CRM - Portal de Guardianes")
+    col1, col2, col3 = st.columns([1, 2, 1])
+    with col2:
+        try:
+            st.image("attached_assets/selvadentro_logo.png", width=300)
+        except:
+            st.title("🌴 Selvadentro CRM")
     
-    st.markdown("""
-    ### Bienvenido al Portal de Guardianes
-    Ingresa tus credenciales para acceder a tu asistente personal Balam
-    """)
+    st.markdown("<h2 style='text-align: center; color: #4A7C59;'>Portal de Guardianes</h2>", unsafe_allow_html=True)
+    st.markdown("<p style='text-align: center; color: #2C3E2E;'>Bienvenido al Portal de Guardianes<br>Ingresa tus credenciales para acceder a tu asistente personal Balam</p>", unsafe_allow_html=True)
+    
+    st.divider()
     
     with st.form("login_form"):
         username = st.text_input("Usuario", placeholder="Ingresa tu usuario")
@@ -564,7 +569,14 @@ def show_login_page():
                 st.error("❌ Usuario o contraseña incorrectos. Por favor intenta de nuevo.")
 
 def show_chat_interface():
-    st.title(f"🌴 Balam - Tu Guardián Espiritual de CRM")
+    col1, col2 = st.columns([3, 1])
+    with col1:
+        st.title(f"🌴 Balam - Tu Guardián Espiritual")
+    with col2:
+        try:
+            st.image("attached_assets/selvadentro_logo.png", width=120)
+        except:
+            pass
     
     col1, col2, col3 = st.columns([2, 1, 1])
     with col1:
@@ -583,10 +595,19 @@ def show_chat_interface():
     st.divider()
     
     with st.sidebar:
+        try:
+            st.image("attached_assets/selvadentro_logo.png", width=200)
+        except:
+            st.markdown("### 🌴 Selvadentro")
+        st.divider()
         st.header("⚡ Acciones Rápidas")
+        
         st.markdown("**Comandos Disponibles:**")
-        st.markdown("- `/estrategia` - Plan diario personalizado")
-        st.markdown("- `/resumen` - Resumen de rendimiento")
+        st.markdown("- `/estrategia` - Plan diario")
+        st.markdown("- `/resumen` - Resumen actual")
+        st.markdown("- `/resumen_semanal` - Resumen semanal")
+        st.markdown("- `/top_leads` - Top guardianes")
+        st.markdown("- `/eventos_hoy` - Agenda del día")
         
         st.divider()
         
@@ -596,7 +617,16 @@ def show_chat_interface():
             st.session_state.ghl_user_id
         )
         
-        if st.button("📊 Generar Resumen de Rendimiento", use_container_width=True):
+        if st.button("🎯 Plan Diario", use_container_width=True):
+            with st.spinner("Generando estrategia..."):
+                strategy = generate_daily_strategy(ghl_client_sidebar, st.session_state.name)
+                st.session_state.messages.append({
+                    "role": "assistant",
+                    "content": strategy
+                })
+                st.rerun()
+        
+        if st.button("📊 Resumen de Rendimiento", use_container_width=True):
             with st.spinner("Generando resumen..."):
                 summary = generate_performance_summary(ghl_client_sidebar, st.session_state.name)
                 st.session_state.messages.append({
@@ -605,12 +635,21 @@ def show_chat_interface():
                 })
                 st.rerun()
         
-        if st.button("🎯 Generar Plan Diario", use_container_width=True):
-            with st.spinner("Generando estrategia..."):
-                strategy = generate_daily_strategy(ghl_client_sidebar, st.session_state.name)
+        if st.button("🏆 Top Guardianes", use_container_width=True):
+            with st.spinner("Analizando guardianes..."):
+                top_leads = get_top_leads(ghl_client_sidebar, st.session_state.name)
                 st.session_state.messages.append({
                     "role": "assistant",
-                    "content": strategy
+                    "content": top_leads
+                })
+                st.rerun()
+        
+        if st.button("📅 Eventos de Hoy", use_container_width=True):
+            with st.spinner("Consultando agenda..."):
+                events = get_today_events(ghl_client_sidebar, st.session_state.name)
+                st.session_state.messages.append({
+                    "role": "assistant",
+                    "content": events
                 })
                 st.rerun()
     
@@ -651,6 +690,12 @@ def show_chat_interface():
                     response = generate_daily_strategy(ghl_client, st.session_state.name)
                 elif prompt_lower == "/resumen" or "resumen de rendimiento" in prompt_lower or "resumen de mi rendimiento" in prompt_lower:
                     response = generate_performance_summary(ghl_client, st.session_state.name)
+                elif prompt_lower == "/resumen_semanal" or "resumen semanal" in prompt_lower:
+                    response = generate_weekly_summary(ghl_client, st.session_state.name)
+                elif prompt_lower == "/top_leads" or "top leads" in prompt_lower or "top guardianes" in prompt_lower:
+                    response = get_top_leads(ghl_client, st.session_state.name)
+                elif prompt_lower == "/eventos_hoy" or "eventos hoy" in prompt_lower or "agenda hoy" in prompt_lower or "eventos de hoy" in prompt_lower:
+                    response = get_today_events(ghl_client, st.session_state.name)
                 else:
                     keywords = detect_keywords(prompt)
                     
