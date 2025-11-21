@@ -1,6 +1,8 @@
 # Overview
 
-This is a Streamlit-based web application that serves as a CRM interface for GoHighLevel integration. The application provides user authentication and allows 5 brokers (guardianes) to interact with GoHighLevel's API for managing contacts, tasks, and opportunities. The app features "Balam" - a mystical AI guardian assistant powered by Claude AI (Anthropic) that uses conscious vocabulary and maintains an inspirational tone aligned with the Selvadentro Tulum brand identity.
+This is a Streamlit-based web application that serves as a CRM interface for GoHighLevel integration. The application provides PostgreSQL-based user authentication and allows 4 brokers (guardianes) plus 15 administrators to interact with GoHighLevel's API for managing contacts, tasks, and opportunities. The app features "Balam" - a mystical AI guardian assistant powered by Claude AI (Anthropic) that uses conscious vocabulary and maintains an inspirational tone aligned with the Selvadentro Tulum brand identity.
+
+**Total Users**: 19 users across 5 roles (ACCOUNT-USER, ACCOUNT-ADMIN, AGENCY-ADMIN, AGENCY-OWNER, ADMIN)
 
 # User Preferences
 
@@ -25,19 +27,21 @@ Preferred communication style: Simple, everyday language.
 
 ## Authentication & Authorization
 
-**Approach**: In-memory user database (dictionary-based)
-- **Current Implementation**: Hardcoded user credentials in USERS_DB dictionary
-- **Users**: 18 total users including:
-  - **ACCOUNT-USER**: Mafer Cienfuegos, Mariano Molina, Jaqueline Selvadentro, Pablo Saracho (brokers/sales users)
-  - **ACCOUNT-ADMIN**: Clara Martinez, Gonzalo Caro, Luis Paez (2 accounts), Maria VM, Marxeting Agency, Omar Curi, Roger GV, Salvador Olague, Selvadentro Tulum, Ty Stevens, What Snap
-  - **AGENCY-ADMIN**: Carlos Martinez
-  - **AGENCY-OWNER**: Juan Esteban Camara Camara
-  - **ADMIN**: Administrador Selvadentro (admin.selvadentro) - special system admin with team-wide access
-- **Security Considerations**: ⚠️ Plaintext password storage and hardcoded API tokens in source code (suitable only for development/demo)
-  - **TODO for Production**: Move credentials to environment variables or secure secrets manager
-  - **Security Risk**: Current implementation exposes sensitive credentials in version control
-- **User Properties**: Each user has associated GoHighLevel API credentials (token, location_id, user_id), email, and user_type classification
-- **Limitation**: No persistence - user data resets on application restart
+**Approach**: PostgreSQL-based authentication with hashed passwords ✅ **PRODUCTION-READY**
+- **Current Implementation**: Database-driven authentication using PostgreSQL with SHA-256 hashed passwords
+- **Users**: 19 total users across 5 roles:
+  - **ACCOUNT-USER** (4 brokers): Mafer Cienfuegos, Mariano Molina, Jaqueline Selvadentro, Pablo Saracho
+  - **ACCOUNT-ADMIN** (12 admins): Clara Martinez, Gonzalo Caro, Luis Paez, Luis Paez 2, Maria VM, Marxeting Agency, Omar Curi, Roger GV, Salvador Olague, Selvadentro Tulum, Ty Stevens, What Snap
+  - **AGENCY-ADMIN** (1): Carlos Martinez
+  - **AGENCY-OWNER** (1): Juan Esteban Camara Camara
+  - **ADMIN** (1): Administrador Selvadentro (admin.selvadentro) - root user with full system access
+- **Security**: ✅ Production-ready security implementation:
+  - Passwords hashed with SHA-256 before storage
+  - No plaintext credentials in source code
+  - GHL API tokens stored in database per-user
+  - Role-based access control (RBAC) enforced
+- **User Properties**: Each user has GoHighLevel API credentials (token, location_id, user_id), email, full_name, phone, and user_type
+- **Persistence**: ✅ Full persistence - all user data stored in PostgreSQL
 
 ## AI Integration
 
@@ -72,22 +76,79 @@ Preferred communication style: Simple, everyday language.
 
 ## Data Storage
 
-**Database**: PostgreSQL (Replit-managed)
-- **User Management**: In-memory dictionary (hardcoded for demo)
-- **Session Management**: Streamlit session state + PostgreSQL persistence
+**Database**: PostgreSQL (Replit-managed) ✅ **FULL PERSISTENCE IMPLEMENTED**
+- **User Management**: PostgreSQL-backed with 7 tables for complete data persistence
+- **Session Management**: Streamlit session state populated from PostgreSQL on login
 - **Tables**:
-  - `chat_history`: Stores conversation history for all users
-  - `user_metrics`: Stores performance metrics and CRM data snapshots
-  - `notifications`: Stores proactive notifications for follow-ups and reminders
-- **Implementation**: `database.py` module with Database class for all DB operations
+  - `users`: Core user authentication (username, hashed password, email, user_type, GHL credentials, is_admin flag)
+  - `user_profiles`: Extended user information (full_name, phone, timezone, avatar, preferences)
+  - `chat_threads`: Conversation threads (user_id, title, timestamps)
+  - `chat_messages`: Individual messages within threads (role, content, timestamps)
+  - `user_settings`: User preferences and application settings
+  - `ghl_sync_cache`: Cached data from GoHighLevel API (opportunities, contacts, tasks)
+  - Legacy: `chat_history`, `user_metrics`, `notifications` (kept for backwards compatibility)
+- **Implementation**: `database.py` module with Database class for all CRUD operations
+- **Security**: SHA-256 password hashing, parameterized queries to prevent SQL injection
 
 ## Configuration Management
 
-- Environment variables used for ANTHROPIC_API_KEY and DATABASE_URL
-- ⚠️ Hardcoded configuration for user credentials and GHL tokens (development/demo setup)
+- Environment variables used for ANTHROPIC_API_KEY, DATABASE_URL, and GHL_API_TOKEN
+- ✅ No hardcoded credentials in source code - all sensitive data in database or environment variables
 - Streamlit theme configuration in `.streamlit/config.toml` with Selvadentro brand colors
+- User credentials and GHL tokens stored securely in PostgreSQL database
 
-# Recent Changes (November 20, 2025)
+# Recent Changes
+
+## PostgreSQL Migration (November 21, 2025) ✅ **LATEST**
+
+### Complete Database Migration
+- **Migrated 19 users** from hardcoded USERS_DB to PostgreSQL with SHA-256 hashed passwords
+- **Eliminated security risks**: Removed all plaintext passwords and hardcoded credentials from source code
+- **Production-ready authentication**: All logins now validate against PostgreSQL database
+
+### New User Management System
+- **3 New UI Sections** implemented in `new_ui_sections.py`:
+  1. **👥 Gestión de Usuarios** (CRUD system - only for ACCOUNT-ADMIN and AGENCY-ADMIN)
+     - Create new users with validation
+     - Edit existing users (email, user_type, GHL credentials, status)
+     - Activate/deactivate users
+     - Full audit trail
+  
+  2. **👤 Mi Perfil** (available to all users)
+     - Edit personal information (name, phone, timezone)
+     - Change password with validation
+     - View account details
+  
+  3. **📜 Historial de Conversaciones** (available to all users)
+     - View past conversation threads
+     - Search and filter conversations
+     - Delete threads
+     - Resume previous conversations
+
+### Dynamic Sidebar by Role
+- **Adaptive menu** that shows different options based on user role:
+  - ACCOUNT-ADMIN/AGENCY-ADMIN/ADMIN: See "Gestión de Usuarios" option
+  - All users: See "Mi Perfil" and "Historial de Conversaciones"
+  - Chat interface remains primary workspace
+
+### Database Schema
+- **7 production tables** created with proper indexes and relationships
+- **Passwords**: SHA-256 hashed before storage
+- **User roles**: ACCOUNT-USER, ACCOUNT-ADMIN, AGENCY-ADMIN, AGENCY-OWNER, ADMIN
+- **Thread-based chat history**: Organized conversations with timestamps
+
+### Admin User Enhancement
+- **admin.selvadentro** fully migrated with `is_admin=True` flag
+- Root-level access to all system features
+- Can manage all 19 users through Gestión de Usuarios interface
+
+### Files Modified
+- `app.py`: Removed USERS_DB, implemented PostgreSQL login, dynamic sidebar
+- `database.py`: Added authentication methods, user CRUD operations
+- `new_ui_sections.py`: New file with 3 complete UI sections
+- `migrate_users.py`: Migration script for moving users to PostgreSQL
+
+## Previous Changes (November 20, 2025)
 
 ## Admin User Implementation (Latest)
 - **Admin User**: Created admin.selvadentro with full team access
