@@ -13,6 +13,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import inch
 import io
 from new_ui_sections import show_user_management, show_my_profile, show_chat_history
+from ghl_client_factory import GHLClientFactory
 
 # <important_code_snippet_instructions>
 # The newest Anthropic model is "claude-sonnet-4-20250514", not "claude-3-7-sonnet-20250219", "claude-3-5-sonnet-20241022" nor "claude-3-sonnet-20240229". 
@@ -240,6 +241,19 @@ class GHLClient:
             params["endTime"] = end_time
         
         return self._make_request("GET", "/calendars/events", params=params)
+
+# Helper function para crear cliente GHL según preferencias del usuario
+def create_ghl_client_for_user(api_token, location_id, user_id=None, user_db_id=None):
+    """
+    Crea un cliente GHL usando el Factory Pattern
+    El Factory decide entre API REST o MCP según preferencias del usuario
+    """
+    return GHLClientFactory.create_client(
+        api_token=api_token,
+        location_id=location_id,
+        user_id=user_id,
+        user_db_id=user_db_id
+    )
 
 def detect_keywords(query):
     query_lower = query.lower()
@@ -1263,10 +1277,11 @@ def show_chat_interface():
         
         st.divider()
         
-        ghl_client_sidebar = GHLClient(
+        ghl_client_sidebar = create_ghl_client_for_user(
             st.session_state.ghl_api_token,
             st.session_state.ghl_location_id,
-            st.session_state.ghl_user_id
+            st.session_state.ghl_user_id,
+            st.session_state.get('user_id')
         )
         
         if is_admin:
@@ -1456,10 +1471,11 @@ def show_chat_interface():
         return
     
     # Sección de Chat (por defecto)
-    ghl_client = GHLClient(
+    ghl_client = create_ghl_client_for_user(
         st.session_state.ghl_api_token,
         st.session_state.ghl_location_id,
-        st.session_state.ghl_user_id
+        st.session_state.ghl_user_id,
+        st.session_state.get('user_id')
     )
     
     if st.session_state.get('show_welcome', True):

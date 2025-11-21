@@ -186,8 +186,7 @@ def show_my_profile():
                         st.error("❌ Contraseña actual incorrecta")
     
     with tab3:
-        st.markdown("### Configuración")
-        st.info("🔧 Configuración adicional disponible próximamente")
+        show_ghl_configuration()
 
 def show_chat_history():
     """Historial de Conversaciones"""
@@ -263,3 +262,125 @@ def show_chat_history():
             st.session_state.show_thread_detail = False
             st.session_state.selected_thread_id = None
             st.rerun()
+
+def show_ghl_configuration():
+    """Configuración de GoHighLevel - elegir entre API REST y MCP"""
+    from ghl_client_factory import GHLClientFactory
+    
+    db = Database()
+    user_id = st.session_state.get('user_id')
+    
+    if not user_id:
+        st.error("Usuario no identificado")
+        return
+    
+    st.markdown("### ⚙️ Configuración de GoHighLevel")
+    st.markdown("Elige cómo obtener datos de GoHighLevel y personaliza tu experiencia")
+    
+    # Obtener preferencias actuales
+    preferences = db.get_user_ghl_preferences(user_id)
+    current_client_type = preferences.get('client_type', 'api_rest')
+    current_report_style = preferences.get('report_style', 'complete')
+    
+    # Información sobre los tipos de cliente
+    available_types = GHLClientFactory.get_available_types()
+    
+    st.markdown("#### 🔌 Modo de Conexión a GoHighLevel")
+    
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        api_data = available_types['api_rest']
+        selected_api = st.button(
+            f"{api_data['icon']} {api_data['name']}",
+            use_container_width=True,
+            type="primary" if current_client_type == 'api_rest' else "secondary"
+        )
+        st.caption(api_data['description'])
+        if current_client_type == 'api_rest':
+            st.success("✅ Actualmente activo")
+    
+    with col2:
+        mcp_data = available_types['mcp']
+        selected_mcp = st.button(
+            f"{mcp_data['icon']} {mcp_data['name']}",
+            use_container_width=True,
+            type="primary" if current_client_type == 'mcp' else "secondary"
+        )
+        st.caption(mcp_data['description'])
+        if current_client_type == 'mcp':
+            st.success("✅ Actualmente activo")
+    
+    # Actualizar si se seleccionó uno nuevo
+    if selected_api and current_client_type != 'api_rest':
+        db.update_user_ghl_preferences(user_id, {'client_type': 'api_rest'})
+        st.success("✅ Cambiado a API REST. Recarga la página para aplicar cambios.")
+        st.rerun()
+    
+    if selected_mcp and current_client_type != 'mcp':
+        db.update_user_ghl_preferences(user_id, {'client_type': 'mcp'})
+        st.success("✅ Cambiado a MCP. Recarga la página para aplicar cambios.")
+        st.rerun()
+    
+    st.divider()
+    
+    # Estilo de reportes
+    st.markdown("#### 📊 Estilo de Reportes")
+    
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        selected_complete = st.button(
+            "📋 Reporte Completo",
+            use_container_width=True,
+            type="primary" if current_report_style == 'complete' else "secondary"
+        )
+        st.caption("Muestra toda la información disponible de una vez")
+        if current_report_style == 'complete':
+            st.success("✅ Actualmente activo")
+    
+    with col2:
+        selected_interactive = st.button(
+            "💬 Reporte Interactivo",
+            use_container_width=True,
+            type="primary" if current_report_style == 'interactive' else "secondary"
+        )
+        st.caption("Conversación guiada, información progresiva y relevante")
+        if current_report_style == 'interactive':
+            st.success("✅ Actualmente activo")
+    
+    if selected_complete and current_report_style != 'complete':
+        db.update_user_ghl_preferences(user_id, {'report_style': 'complete'})
+        st.success("✅ Cambiado a Reporte Completo")
+        st.rerun()
+    
+    if selected_interactive and current_report_style != 'interactive':
+        db.update_user_ghl_preferences(user_id, {'report_style': 'interactive'})
+        st.success("✅ Cambiado a Reporte Interactivo")
+        st.rerun()
+    
+    st.divider()
+    
+    # Información adicional
+    with st.expander("ℹ️ ¿Cuál es la diferencia?"):
+        st.markdown("""
+        **API REST Directa:**
+        - Llamadas HTTP directas a endpoints específicos
+        - Más rápido para consultas predefinidas
+        - Ideal para reportes estándar
+        
+        **MCP (Model Context Protocol):**
+        - Protocolo unificado con 21 herramientas
+        - Más datos y contexto (custom fields, tags, conversaciones)
+        - Ideal para exploración dinámica con IA
+        - Permite que Claude elija la mejor herramienta según el contexto
+        
+        **Reporte Completo vs Interactivo:**
+        - **Completo**: Muestra todos los datos disponibles inmediatamente
+        - **Interactivo**: Pregunta qué deseas ver primero, información progresiva
+        """)
+    
+    # Comparativa (próximamente)
+    st.divider()
+    st.markdown("#### 🔬 Comparativa de Datos")
+    st.info("🚧 Próximamente: Comparar datos obtenidos por API REST vs MCP lado a lado")

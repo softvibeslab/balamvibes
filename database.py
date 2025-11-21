@@ -641,3 +641,91 @@ class Database:
         conn.close()
         
         return [dict(n) for n in notifications]
+    
+    # ===========================================
+    # GHL PREFERENCES
+    # ===========================================
+    
+    def get_user_ghl_preferences(self, user_id):
+        """
+        Obtiene las preferencias de GoHighLevel del usuario
+        
+        Returns:
+            dict: {
+                'client_type': 'api_rest' | 'mcp',
+                'report_style': 'complete' | 'interactive',
+                ...otros settings
+            }
+        """
+        conn = self.get_connection()
+        cursor = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Asegurar que existe un registro de settings para el usuario
+        cursor.execute("""
+            INSERT INTO user_settings (user_id, settings)
+            VALUES (%s, %s::jsonb)
+            ON CONFLICT (user_id) DO NOTHING
+        """, (user_id, json.dumps({})))
+        conn.commit()
+        
+        cursor.execute("""
+            SELECT settings FROM user_settings WHERE user_id = %s
+        """, (user_id,))
+        
+        row = cursor.fetchone()
+        cursor.close()
+        conn.close()
+        
+        if row and row['settings']:
+            settings = row['settings']
+        else:
+            settings = {}
+        
+        # Defaults
+        return {
+            'client_type': settings.get('ghl_client_type', 'api_rest'),
+            'report_style': settings.get('report_style', 'complete'),
+            **settings
+        }
+    
+    def update_user_ghl_preferences(self, user_id, preferences):
+        """
+        Actualiza las preferencias de GoHighLevel del usuario
+        
+        Args:
+            user_id: ID del usuario
+            preferences: dict con keys como 'client_type', 'report_style', etc.
+        """
+        conn = self.get_connection()
+        cursor = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Obtener settings actuales
+        cursor.execute("""
+            SELECT settings FROM user_settings WHERE user_id = %s
+        """, (user_id,))
+        
+        row = cursor.fetchone()
+        current_settings = row['settings'] if row and row['settings'] else {}
+        
+        # Mapear client_type a ghl_client_type para consistencia
+        if 'client_type' in preferences:
+            current_settings['ghl_client_type'] = preferences['client_type']
+        if 'report_style' in preferences:
+            current_settings['report_style'] = preferences['report_style']
+        
+        # Actualizar otros campos
+        for key, value in preferences.items():
+            if key not in ['client_type', 'report_style']:
+                current_settings[key] = value
+        
+        # Guardar
+        cursor.execute("""
+            UPDATE user_settings
+            SET settings = %s::jsonb,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE user_id = %s
+        """, (json.dumps(current_settings), user_id))
+        
+        conn.commit()
+        cursor.close()
+        conn.close()
