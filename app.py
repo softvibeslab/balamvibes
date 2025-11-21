@@ -69,35 +69,59 @@ class GHLClient:
             params["assigned_to"] = self.user_id
             
         if pipeline_id:
-            params["pipelineId"] = pipeline_id
+            params["pipeline_id"] = pipeline_id  # GHL API usa snake_case, no camelCase
         if status:
             params["status"] = status
         
         return self._make_request("GET", "/opportunities/search", params=params)
     
     def search_opportunities_paginated(self, pipeline_id=None, status=None, assigned_to=None, max_results=None):
-        """Busca TODAS las oportunidades usando paginación cursor-based de GHL"""
+        """Busca TODAS las oportunidades usando paginación cursor-based de GHL
+        
+        Returns:
+            dict: {"opportunities": [...], "total_count": N, "error": None/str}
+        """
         all_opportunities = []
-        params = {
+        
+        # Parámetros base (se reconstruyen en cada iteración para evitar contaminación)
+        base_params = {
             "location_id": self.location_id,
             "limit": 100  # Máximo por página
         }
         
         if assigned_to is not None:
-            params["assigned_to"] = assigned_to
+            base_params["assigned_to"] = assigned_to
         elif self.user_id:
-            params["assigned_to"] = self.user_id
+            base_params["assigned_to"] = self.user_id
             
         if pipeline_id:
-            params["pipelineId"] = pipeline_id
+            base_params["pipeline_id"] = pipeline_id  # GHL API usa snake_case, no camelCase
         if status:
-            params["status"] = status
+            base_params["status"] = status
         
         page_count = 0
         max_pages = 50  # Límite de seguridad para evitar loops infinitos
+        start_after = None
+        start_after_id = None
         
         while page_count < max_pages:
+            # Crear nuevos params para cada iteración
+            params = base_params.copy()
+            if start_after and start_after_id:
+                params['startAfter'] = start_after
+                params['startAfterId'] = start_after_id
+            
             result = self._make_request("GET", "/opportunities/search", params=params)
+            
+            # Manejo robusto de errores
+            if result and result.get('error'):
+                error_msg = result.get('message', 'Error desconocido de GHL API')
+                return {
+                    "opportunities": all_opportunities,
+                    "total_count": len(all_opportunities),
+                    "error": f"Error en paginación (página {page_count + 1}): {error_msg}",
+                    "is_partial": True
+                }
             
             if result and not result.get('error'):
                 opps = result.get('opportunities', result.get('data', []))
@@ -114,7 +138,7 @@ class GHLClient:
                     next_page_url = meta.get('nextPageUrl')
                     
                     if not next_page_url:
-                        # No hay más páginas
+                        # No hay más páginas - éxito completo
                         break
                     
                     # Obtener parámetros de paginación para siguiente página
@@ -122,17 +146,23 @@ class GHLClient:
                     start_after_id = meta.get('startAfterId')
                     
                     if start_after and start_after_id:
-                        params['startAfter'] = start_after
-                        params['startAfterId'] = start_after_id
                         page_count += 1
                     else:
+                        # No hay cursor válido pero había nextPageUrl - algo raro
                         break
                 else:
+                    # No hay más oportunidades
                     break
             else:
+                # Respuesta vacía o inválida
                 break
         
-        return all_opportunities
+        return {
+            "opportunities": all_opportunities,
+            "total_count": len(all_opportunities),
+            "error": None,
+            "is_partial": False
+        }
     
     def get_all_team_opportunities(self, user_ids, pipeline_id=None, max_results_per_user=None):
         """Obtiene TODAS las oportunidades del equipo usando paginación.
@@ -141,18 +171,40 @@ class GHLClient:
             user_ids: Lista de IDs de usuarios
             pipeline_id: ID del pipeline para filtrar (None = todos los pipelines)
             max_results_per_user: Límite de resultados por usuario (None = traer todos)
+            
+        Returns:
+            dict: {"opportunities": [...], "total_count": N, "errors": [...], "is_partial": bool}
         """
         all_opportunities = []
+        errors = []
+        is_partial = False
+        
         for user_id in user_ids:
-            opps = self.search_opportunities_paginated(
+            result = self.search_opportunities_paginated(
                 pipeline_id=pipeline_id,
                 assigned_to=user_id,
                 max_results=max_results_per_user
             )
+            
+            # Manejar respuesta con estructura de error
+            if result.get('error'):
+                errors.append(f"Usuario {user_id}: {result['error']}")
+                is_partial = True
+            
+            if result.get('is_partial'):
+                is_partial = True
+            
+            opps = result.get('opportunities', [])
             for opp in opps:
                 opp['assigned_user_id'] = user_id
                 all_opportunities.append(opp)
-        return all_opportunities
+        
+        return {
+            "opportunities": all_opportunities,
+            "total_count": len(all_opportunities),
+            "errors": errors if errors else None,
+            "is_partial": is_partial
+        }
     
     def get_pipelines(self):
         params = {"locationId": self.location_id}
@@ -811,17 +863,24 @@ def get_admin_team_dashboard(ghl_client, user_name):
     
     try:
         # Traer TODAS las oportunidades del pipeline de ventas usando paginación
-        all_opps = ghl_client.get_all_team_opportunities(
+        result = ghl_client.get_all_team_opportunities(
             list(broker_ids.keys()), 
             pipeline_id=SELVADENTRO_PIPELINE_ID  # Filtrar por Pipeline de Ventas
         )
+        
+        all_opps = result.get('opportunities', [])
         
         summarized_data = {
             "total_opportunities": len(all_opps),
             "pipeline_name": "Selvadentro - Pipeline de Ventas",
             "by_broker": {},
-            "by_status": {}
+            "by_status": {},
+            "data_quality": "complete" if not result.get('is_partial') else "partial"
         }
+        
+        # Advertir si hay errores
+        if result.get('errors'):
+            summarized_data['api_warnings'] = result['errors']
         
         # Contar por status global
         status_counts = {}
@@ -916,17 +975,24 @@ def get_admin_team_performance(ghl_client, user_name):
     
     try:
         # Traer TODAS las oportunidades del pipeline de ventas usando paginación
-        all_opps = ghl_client.get_all_team_opportunities(
+        result = ghl_client.get_all_team_opportunities(
             list(broker_ids.keys()), 
             pipeline_id=SELVADENTRO_PIPELINE_ID  # Filtrar por Pipeline de Ventas
         )
+        
+        all_opps = result.get('opportunities', [])
         
         summarized_data = {
             "total_opportunities": len(all_opps),
             "pipeline_name": "Selvadentro - Pipeline de Ventas",
             "by_broker": {},
-            "by_status": {}
+            "by_status": {},
+            "data_quality": "complete" if not result.get('is_partial') else "partial"
         }
+        
+        # Advertir si hay errores
+        if result.get('errors'):
+            summarized_data['api_warnings'] = result['errors']
         
         # Contar por status global
         status_counts = {}
@@ -1012,11 +1078,12 @@ def get_admin_critical_kpis(ghl_client, user_name):
     
     try:
         # Traer TODAS las oportunidades del pipeline de ventas usando paginación
-        all_opps = ghl_client.get_all_team_opportunities(
+        result = ghl_client.get_all_team_opportunities(
             list(broker_ids.keys()), 
             pipeline_id=SELVADENTRO_PIPELINE_ID  # Filtrar por Pipeline de Ventas
         )
         
+        all_opps = result.get('opportunities', [])
         total_value = sum(opp.get('monetaryValue', 0) for opp in all_opps)
         avg_deal_size = total_value / len(all_opps) if all_opps else 0
         
@@ -1388,12 +1455,21 @@ def show_chat_interface():
                             "vWerQ2MELDsCSFFKxkJQ": "Jaqueline Selvadentro"
                         }
                         # Traer TODAS las oportunidades del pipeline de ventas usando paginación
-                        all_opps = ghl_client.get_all_team_opportunities(
+                        result = ghl_client.get_all_team_opportunities(
                             list(broker_ids.keys()), 
                             pipeline_id=SELVADENTRO_PIPELINE_ID  # Filtrar por Pipeline de Ventas
                         )
                         
-                        summarized_data = {"by_broker": {}, "total_opportunities": len(all_opps)}
+                        all_opps = result.get('opportunities', [])
+                        summarized_data = {
+                            "by_broker": {}, 
+                            "total_opportunities": len(all_opps),
+                            "data_quality": "complete" if not result.get('is_partial') else "partial"
+                        }
+                        
+                        if result.get('errors'):
+                            summarized_data['api_warnings'] = result['errors']
+                        
                         for broker_id, broker_name in broker_ids.items():
                             broker_opps = [opp for opp in all_opps if opp.get('assigned_user_id') == broker_id]
                             summarized_data["by_broker"][broker_name] = {
