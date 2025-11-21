@@ -8,16 +8,18 @@ from datetime import datetime, timedelta
 from collections import defaultdict
 
 class CampaignAnalyzer:
-    """Analiza performance de campañas basado en oportunidades y contactos"""
+    """Analiza performance de campañas basado en MCP: oportunidades + contactos + tags + custom fields"""
     
-    def __init__(self, opportunities: List[Dict[str, Any]], contacts: List[Dict[str, Any]] = None):
+    def __init__(self, opportunities: List[Dict[str, Any]], contacts: List[Dict[str, Any]] = None, mcp_client=None):
         """
         Args:
             opportunities: Lista de oportunidades de GHL
-            contacts: Lista de contactos de GHL (opcional)
+            contacts: Lista de contactos de GHL (con tags + customFields)
+            mcp_client: Cliente MCP para obtener detalles de contactos (opcional)
         """
         self.opportunities = opportunities
-        self.contacts = contacts or []
+        self.contacts = {c.get('id'): c for c in (contacts or [])}  # Index por ID para lookup O(1)
+        self.mcp_client = mcp_client
         self.campaigns = defaultdict(lambda: {
             'opps': [],
             'total_value': 0,
@@ -30,43 +32,77 @@ class CampaignAnalyzer:
             'conversion_rate': 0,
         })
     
-    def extract_campaign_source(self, opp: Dict[str, Any], contact_id: str = None) -> str:
-        """Extrae la fuente/campaña de una oportunidad"""
-        # Prioridad: custom field "campaign" > "source" > "pipelineStageName" > "default"
+    def extract_campaign_source(self, opp: Dict[str, Any], contact: Dict[str, Any] = None) -> str:
+        """
+        Extrae campaña/fuente usando MCP data (contact.tags, contact.customFields)
+        Prioridad: contact.tags > contact.customFields > opp.source > broker default
+        """
         
-        # 1. Buscar en campos customizados
-        if 'customFields' in opp:
+        # 1. Buscar en tags del contacto (patrón: *campaign*, *fb*, *google*, *source*)
+        if contact and contact.get('tags'):
+            tags = contact.get('tags', [])
+            if isinstance(tags, list):
+                # Buscar tags que indiquen campaña
+                campaign_patterns = ['campaign', 'facebook', 'fb', 'google', 'ads', 'source', 'utm']
+                for tag in tags:
+                    tag_lower = str(tag).lower()
+                    for pattern in campaign_patterns:
+                        if pattern in tag_lower:
+                            return f"📌 {str(tag).strip()}"
+        
+        # 2. Buscar en custom fields del contacto
+        if contact and contact.get('customFields'):
+            custom = contact.get('customFields', {})
+            if isinstance(custom, dict):
+                # Buscar campos de campaign source
+                campaign_value = (
+                    custom.get('Campaign Source') or 
+                    custom.get('campaign_source') or 
+                    custom.get('source') or
+                    custom.get('campaign')
+                )
+                if campaign_value:
+                    return f"🎯 {str(campaign_value).strip()}"
+        
+        # 3. Fallback a custom fields de la oportunidad
+        if opp and opp.get('customFields'):
             custom = opp.get('customFields', {})
             if isinstance(custom, dict):
-                campaign = custom.get('campaign') or custom.get('source') or custom.get('source_campaign')
+                campaign = (
+                    custom.get('campaign') or 
+                    custom.get('source') or 
+                    custom.get('source_campaign')
+                )
                 if campaign:
-                    return str(campaign).strip()
+                    return f"📊 {str(campaign).strip()}"
         
-        # 2. Buscar en propiedades directas
-        if opp.get('source'):
-            return str(opp.get('source')).strip()
+        # 4. Fallback a source de oportunidad
+        if opp and opp.get('source'):
+            return f"📍 {str(opp.get('source')).strip()}"
         
-        # 3. Usar broker/usuario como grouping
-        if opp.get('assignedUserName'):
-            return f"Broker: {opp.get('assignedUserName')}"
+        # 5. Default: agrupar por broker
+        if opp and opp.get('assignedUserName'):
+            return f"👤 Broker: {opp.get('assignedUserName')}"
         
-        # 4. Default
-        return "Sin Fuente Asignada"
+        return "❓ Sin Fuente Asignada"
     
     def analyze_campaigns(self) -> Dict[str, Any]:
-        """Analiza todas las campañas y retorna métricas completas"""
+        """Analiza campañas usando MCP data: contactos con tags + custom fields"""
         
-        # Agrupar oportunidades por campaña
         for opp in self.opportunities:
-            campaign_name = self.extract_campaign_source(opp)
+            # Obtener contacto asociado
+            contact_id = opp.get('contactId')
+            contact = self.contacts.get(contact_id) if contact_id else None
+            
+            # Extraer campaña (MCP + opp data)
+            campaign_name = self.extract_campaign_source(opp, contact)
             
             value = float(opp.get('monetaryValue', 0) or 0)
             status = opp.get('status', 'open').lower()
-            contact_id = opp.get('contactId', 'unknown')
             
             self.campaigns[campaign_name]['opps'].append(opp)
             self.campaigns[campaign_name]['total_value'] += value
-            self.campaigns[campaign_name]['contacts'].add(contact_id)
+            self.campaigns[campaign_name]['contacts'].add(contact_id or 'unknown')
             self.campaigns[campaign_name]['sources'].add(opp.get('pipelineStageName', 'Unknown'))
             
             if status == 'won':

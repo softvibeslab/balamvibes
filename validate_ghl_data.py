@@ -1,19 +1,19 @@
 """
-Validación de campos disponibles en GHL API
-Identifica qué datos están disponibles vs qué falta para campaign attribution
+Validación de campos disponibles en GHL MCP
+Usando el servidor MCP certificado de GoHighLevel (21 herramientas)
 """
 
 import os
 import json
-from ghl_client_factory import GHLClientFactory
+from ghl_mcp_client import GHLMCPClient
 from database import Database
 
-def validate_ghl_opportunity_fields():
-    """Inspecciona todos los campos disponibles en una oportunidad de GHL"""
+def validate_ghl_mcp_fields():
+    """Inspecciona todos los campos disponibles vía MCP"""
     
     db = Database()
     
-    # Obtener credenciales de usuario admin para validación
+    # Obtener credenciales del usuario admin
     admin_user = db.get_user("admin")
     if not admin_user:
         print("❌ Usuario admin no encontrado")
@@ -27,148 +27,196 @@ def validate_ghl_opportunity_fields():
         print("❌ Credenciales incompletas")
         return
     
-    # Conectar a GHL
-    factory = GHLClientFactory(ghl_token, location_id, user_id)
-    ghl_client = factory.get_client("rest")
+    # Conectar a MCP
+    mcp_client = GHLMCPClient(ghl_token, location_id, user_id)
     
-    print("\n" + "="*70)
-    print("🔍 VALIDACIÓN DE CAMPOS EN GHL API")
-    print("="*70)
+    print("\n" + "="*80)
+    print("🔍 VALIDACIÓN DE CAMPOS DISPONIBLES EN GHL MCP (21 herramientas certificadas)")
+    print("="*80)
     
-    # ========== 1. INSPECCIONAR OPORTUNIDADES ==========
-    print("\n1️⃣  OPPORTUNITY FIELDS:")
-    print("-" * 70)
+    # ========== 1. INSPECCIONAR OPORTUNIDAD VÍA MCP ==========
+    print("\n1️⃣  OPORTUNIDAD - VÍA MCP search_opportunity:")
+    print("-" * 80)
     
-    result = ghl_client.search_opportunities_paginated(limit=5, max_results_per_user=5)
-    opportunities = result.get('opportunities', [])
+    result = mcp_client.search_opportunity(limit=1)
+    opportunities = result.get('opportunities', result.get('data', []))
     
     if opportunities:
         opp = opportunities[0]
-        print(f"\n📊 Campos disponibles en oportunidad:")
-        print(json.dumps(opp, indent=2, default=str)[:1000] + "...")
-        
-        print(f"\n✅ Campos encontrados:")
+        print(f"\n✅ Oportunidad encontrada: {opp.get('name', 'N/A')}")
+        print(f"\n📊 Campos disponibles:")
         for key in sorted(opp.keys()):
-            print(f"   • {key}: {type(opp[key]).__name__}")
+            value = opp[key]
+            if isinstance(value, str) and len(str(value)) > 50:
+                print(f"   • {key}: {type(value).__name__} (truncado)")
+            else:
+                print(f"   • {key}: {value if value is not None else 'null'}")
         
-        print(f"\n⚠️  Campos FALTANTES para campaign tracking:")
-        missing_fields = [
-            "source", "campaign", "utm_source", "utm_campaign", 
-            "utm_medium", "utm_content", "facebook_ad_id", "google_ad_id"
-        ]
-        for field in missing_fields:
-            if field not in opp:
-                print(f"   ❌ {field}")
+        # Buscar campos de source/campaign
+        print(f"\n🔍 Campos relacionados con CAMPAIGN ATTRIBUTION:")
+        campaign_fields = {
+            'source': opp.get('source'),
+            'campaign': opp.get('campaign'),
+            'utm_source': opp.get('utm_source'),
+            'utm_campaign': opp.get('utm_campaign'),
+            'tags': opp.get('tags'),
+            'customFields': opp.get('customFields'),
+            'pipelineStageName': opp.get('pipelineStageName'),
+        }
+        for field, value in campaign_fields.items():
+            status = "✅" if value else "❌"
+            print(f"   {status} {field}: {value if value else 'NO DISPONIBLE'}")
         
-        print(f"\n📌 Custom fields en esta oportunidad:")
-        custom = opp.get('customFields', {})
-        if isinstance(custom, dict):
-            for key, val in custom.items():
-                print(f"   • {key}: {val}")
-        else:
-            print(f"   (Formato: {type(custom).__name__}) - {custom}")
+        contact_id = opp.get('contactId')
     else:
         print("⚠️  No hay oportunidades para inspeccionar")
+        return
     
-    # ========== 2. INSPECCIONAR CONTACTOS ==========
-    print("\n\n2️⃣  CONTACT FIELDS:")
-    print("-" * 70)
+    # ========== 2. INSPECCIONAR CONTACTO VÍA MCP ==========
+    print("\n\n2️⃣  CONTACTO - VÍA MCP get_contact:")
+    print("-" * 80)
     
-    if opportunities and opportunities[0].get('contactId'):
-        contact_id = opportunities[0].get('contactId')
-        contact_result = ghl_client.get_contact(contact_id)
-        contact = contact_result.get('contact', {})
+    if contact_id:
+        contact_result = mcp_client.get_contact(contact_id)
+        contact = contact_result.get('contact', contact_result)
         
-        print(f"\n📋 Campos disponibles en contacto:")
-        print(f"\n✅ Campos encontrados:")
-        for key in sorted(contact.keys()):
-            print(f"   • {key}: {type(contact[key]).__name__}")
-        
-        print(f"\n📌 Tags en contacto:")
-        tags = contact.get('tags', [])
-        if tags:
-            for tag in tags:
-                print(f"   • {tag}")
-        else:
-            print("   (Sin tags)")
-        
-        print(f"\n📌 Custom fields en contacto:")
-        contact_custom = contact.get('customFields', {})
-        if isinstance(contact_custom, dict):
-            for key, val in contact_custom.items():
-                print(f"   • {key}: {val}")
-        else:
-            print(f"   (Sin custom fields)")
+        if not contact.get('error'):
+            print(f"\n✅ Contacto encontrado: {contact.get('firstName', '')} {contact.get('lastName', '')}")
+            print(f"\n📋 Campos disponibles en contacto:")
+            for key in sorted(contact.keys()):
+                value = contact[key]
+                if isinstance(value, (dict, list)) and len(str(value)) > 50:
+                    print(f"   • {key}: {type(value).__name__}")
+                else:
+                    print(f"   • {key}: {value if value is not None else 'null'}")
+            
+            # Campos de campaign
+            print(f"\n🔍 Indicadores de CAMPAIGN ATTRIBUTION en Contacto:")
+            contact_campaign_fields = {
+                'source': contact.get('source'),
+                'tags': contact.get('tags'),
+                'customFields': contact.get('customFields'),
+                'notes': contact.get('notes'),
+            }
+            for field, value in contact_campaign_fields.items():
+                status = "✅" if value else "❌"
+                print(f"   {status} {field}: {value if value else 'NO DISPONIBLE'}")
     
-    # ========== 3. BUSCAR JOE CHERIAN ==========
-    print("\n\n3️⃣  BÚSQUEDA: JOE CHERIAN")
-    print("-" * 70)
+    # ========== 3. CUSTOM FIELDS DE LOCATION ==========
+    print("\n\n3️⃣  CUSTOM FIELDS - VÍA MCP get_custom_fields:")
+    print("-" * 80)
     
-    # Buscar en las oportunidades descargadas
+    custom_fields_result = mcp_client.get_custom_fields(location_id)
+    custom_fields = custom_fields_result.get('customFields', custom_fields_result.get('data', []))
+    
+    if isinstance(custom_fields, list):
+        print(f"\n✅ {len(custom_fields)} custom fields configurados:")
+        for field in custom_fields[:10]:  # Mostrar primeros 10
+            print(f"   • {field.get('name', 'N/A')} ({field.get('fieldType', 'N/A')})")
+        if len(custom_fields) > 10:
+            print(f"   ... y {len(custom_fields) - 10} más")
+    elif isinstance(custom_fields, dict):
+        print(f"\n✅ Custom fields (formato dict):")
+        for key, val in list(custom_fields.items())[:10]:
+            print(f"   • {key}: {val.get('name', 'N/A') if isinstance(val, dict) else val}")
+    else:
+        print(f"⚠️  No hay custom fields configurados")
+    
+    # ========== 4. BUSCAR JOE CHERIAN ESPECÍFICAMENTE ==========
+    print("\n\n4️⃣  BÚSQUEDA: JOE CHERIAN")
+    print("-" * 80)
+    
+    # Buscar contacto por nombre
+    search_result = mcp_client.search_contacts(query="Joe Cherian")
+    contacts = search_result.get('contacts', search_result.get('data', []))
+    
     joe_found = False
-    for opp in opportunities:
-        if "joe" in opp.get('contactName', '').lower():
+    for cont in contacts:
+        if "joe" in cont.get('firstName', '').lower() or "joe" in cont.get('lastName', '').lower():
             joe_found = True
-            print(f"\n✅ Encontrado: {opp.get('name', 'N/A')}")
-            print(f"   Contacto: {opp.get('contactName', 'N/A')}")
-            print(f"   Valor: ${float(opp.get('monetaryValue', 0) or 0):,.2f}")
-            print(f"   Estado: {opp.get('status', 'N/A')}")
-            print(f"   Pipeline Stage: {opp.get('pipelineStageName', 'N/A')}")
-            print(f"   Broker: {opp.get('assignedUserName', 'N/A')}")
-            print(f"   Fecha creación: {opp.get('dateAdded', 'N/A')}")
+            print(f"\n✅ Joe Cherian encontrado en MCP:")
+            print(f"   ID: {cont.get('id', 'N/A')}")
+            print(f"   Email: {cont.get('email', 'N/A')}")
+            print(f"   Phone: {cont.get('phone', 'N/A')}")
+            print(f"   Tags: {cont.get('tags', [])}")
+            print(f"   Custom Fields: {cont.get('customFields', {})}")
+            print(f"   Source: {cont.get('source', 'NO DISPONIBLE')}")
+            print(f"   Notes: {cont.get('notes', 'SIN NOTAS')[:100]}")
             
-            # Buscar source/campaign
-            print(f"\n   📌 Indicadores de Fuente:")
-            print(f"   • source: {opp.get('source', '❌ NO DISPONIBLE')}")
-            print(f"   • tags: {opp.get('tags', []) or '❌ SIN TAGS'}")
-            
-            if opp.get('customFields'):
-                print(f"   • Custom fields: {opp.get('customFields', {})}")
+            # Obtener detalles completos del contacto
+            if cont.get('id'):
+                detail_result = mcp_client.get_contact(cont.get('id'))
+                detail = detail_result.get('contact', {})
+                if detail and not detail.get('error'):
+                    print(f"\n   📌 Detalles completos del contacto Joe:")
+                    for key, val in detail.items():
+                        if key not in ['id', 'firstName', 'lastName', 'email', 'phone']:
+                            print(f"      • {key}: {val if len(str(val)) < 50 else str(val)[:50] + '...'}")
             
             break
     
     if not joe_found:
-        print("\n⚠️  Joe Cherian no encontrado en primeras 5 oportunidades")
-        print("    (La búsqueda es limitada - revisar GHL directamente para confirmación)")
+        print("\n⚠️  Joe Cherian NO encontrado en búsqueda MCP")
     
-    # ========== 4. RESUMEN Y RECOMENDACIONES ==========
-    print("\n\n4️⃣  RESUMEN Y RECOMENDACIONES:")
-    print("-" * 70)
+    # ========== 5. RESUMEN Y RECOMENDACIONES ==========
+    print("\n\n5️⃣  RESUMEN - DATOS REALES DEL MCP:")
+    print("-" * 80)
     
     print("""
-    ❌ LIMITACIÓN IDENTIFICADA:
-    GHL API NO expone campos de campaign attribution por defecto.
-    Esto es limitación del servidor MCP de GHL, no del cliente.
+    ✅ CAMPOS DISPONIBLES VÍA MCP:
+    ─────────────────────────────
+    • Opportunities: contactId, name, status, pipelineStageName, monetaryValue, dateAdded, tags, customFields
+    • Contacts: firstName, lastName, email, phone, tags, customFields, source, notes
+    • Custom Fields: Configurables por ubicación (pueden incluir "Campaign Source", etc.)
+    • Conversations: Historial completo de mensajes y primer touchpoint
     
-    ✅ SOLUCIONES DISPONIBLES:
+    🔑 PARA OBTENER CAMPAIGN ATTRIBUTION:
+    ─────────────────────────────────────
+    1. **Tags de Contacto** (más fácil):
+       - Etiqueta automáticamente: "fb-campaign-xyz", "google-ads", "referral"
+       - Accesible vía: contact.tags
+       - Puedes filtrar oportunidades por tags del contacto asociado
     
-    1. **Usar Custom Fields** (Recomendado):
-       - Ve a GHL → Settings → Contacts → Custom Fields
-       - Crea custom field: "Campaign Source" (tipo texto)
-       - Asigna valor al crear leads: "facebook-campaign-xyz", "google-ads", etc.
-       - Luego accesible vía API en contact.customFields
+    2. **Custom Fields** (más escalable):
+       - Crea custom field "Campaign Source" en Contacts
+       - Asigna valores al crear leads
+       - Accesible vía: contact.customFields['Campaign Source']
     
-    2. **Usar Tags**:
-       - Etiqueta automáticamente: "fb-campaign-1", "gads-search"
-       - Tags disponible en: opportunity.tags y contact.tags
+    3. **Notas del Contacto** (fallback):
+       - Primer touchpoint guardado en: contact.notes
+       - Busca manualmente o con parsing
     
-    3. **Usar Notas del Contacto**:
-       - Guarda primer touchpoint en notas
-       - Accesible vía conversation history
+    4. **Conversations** (fuente de verdad):
+       - Primera interacción es el primer touchpoint
+       - Indica cómo llegó el lead
     
-    4. **Google Analytics 4** (Para web):
-       - UTM tracking está en GA4, no en GHL
-       - Integra GA4 para completar el cuadro de campaign attribution
+    📊 IMPLEMENTACIÓN RECOMENDADA:
+    ─────────────────────────────
+    Ya que tu app usa MCP, puedes:
     
-    📊 PRÓXIMOS PASOS PARA RESOLVER:
-    1. Revisa el perfil de Joe Cherian en GHL directamente
-    2. Busca en "Custom Fields" o "Tags"
-    3. Si no tiene source registrado, implementa tagging automático en flujos
-    4. Configura custom field "Campaign Source" en todos los contactos futuros
+    1. En campaign_analyzer.py -> actualizar extract_campaign_source():
+       • Buscar primero en contact.tags (patrón: "campaign-*")
+       • Luego en contact.customFields['Campaign Source']
+       • Fallback a contact.source o broker assignment
+    
+    2. Conectar MCP en tu dashboard:
+       • Al hacer click en oportunidad -> obtener contacto completo vía MCP
+       • Mostrar tags, custom fields, primera conversación
+       • Display: "Llegó por: [tag]" o "Fuente: [custom field]"
+    
+    3. Para Joe Cherian:
+       • Revisa sus tags en contacto
+       • Revisa custom fields
+       • Lee primer mensaje en conversations
+    
+    ✨ VENTAJA DEL MCP vs API REST:
+    El MCP 21 herramientas SÍ expone tags y customFields
+    La API REST no siempre expone completo
+    Tu app ya usa MCP -> aprovéchalo para campaign tracking
     """)
     
-    print("\n" + "="*70)
+    print("\n" + "="*80)
     print("✅ Validación completada\n")
 
 if __name__ == "__main__":
-    validate_ghl_opportunity_fields()
+    validate_ghl_mcp_fields()

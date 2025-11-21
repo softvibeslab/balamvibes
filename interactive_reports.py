@@ -632,36 +632,54 @@ class AdminInteractiveDashboard:
                 st.error(f"Error en Lead Intelligence: {str(e)}")
         
         # ============ SECCIÓN 3: DATA HEALTH CHECK ============
-        with st.expander("⚠️ Data Health & Limitaciones", expanded=False):
+        with st.expander("⚠️ Data Health & Atribución de Campañas", expanded=False):
             st.markdown("""
-            ### 📌 Limitaciones Actuales Identificadas:
+            ### ✅ DATOS DISPONIBLES VÍA MCP (Sistema Actual):
             
-            **❌ Datos Faltantes en GHL API:**
-            - **Campaign Attribution**: No hay campo 'source' o 'campaign' en oportunidades (estándar GHL)
-            - **UTM Parameters**: No disponible en API REST de GHL
-            - **Facebook Pixel Data**: Requiere integración directa con Meta (no vía GHL)
-            - **Ad Set Details**: No expuesto en GHL API
+            Tu app usa **MCP de GoHighLevel (21 herramientas certificadas)** que SÍ expone:
+            - **Tags de Contacto**: contact.tags → puedes filtrar por "fb-campaign-xyz", "google-ads"
+            - **Custom Fields**: contact.customFields → campos configurables tipo "Campaign Source"
+            - **Conversaciones Completas**: Primer mensaje indica cómo llegó el lead
+            - **Notas del Contacto**: contact.notes → primer touchpoint documentado
             
-            **✅ Datos Disponibles:**
-            - Oportunidades + valores monetarios
-            - Broker/Usuario asignado
-            - Pipeline stages
-            - Contactos + nombres
-            - Fechas de creación
-            - Tags (si se usan manualmente)
-            - Custom fields (si se configuraron en GHL)
+            ### 🎯 ATRIBUCIÓN DE CAMPAÑAS - Implementación:
             
-            ### 🎯 Solución Recomendada:
-            1. **Implementar tagging manual**: Agrega tags como "facebook-campaign-1", "google-ads", "referral" a contactos
-            2. **Custom fields en GHL**: Crea custom field "Fuente de Campaña" en contacts
-            3. **Historial de conversaciones**: Guarda primer touchpoint en notas del contacto
-            4. **Google Analytics 4**: Usa GA4 + UTM para tracking web (fuera de GHL)
+            **Opción 1 - Tags (Más Simple):**
+            ```
+            - Etiqueta contactos al crearlos: "fb-campaign-1", "google-ads", "referral"
+            - Sistema automáticamente agrupa por tag
+            - Visible en dashboard como "Mejor Campaña: fb-campaign-1"
+            ```
             
-            ### 📊 Datos de Joe Cherian:
-            Para encontrar de dónde vino Joe, necesitas:
-            - Revisar su perfil en GHL → pestaña de contacto → buscar tags o custom fields
-            - Revisar notas del primer contacto
-            - Revisar en Google Analytics si llegó vía web
+            **Opción 2 - Custom Fields (Más Escalable):**
+            ```
+            - Ve a GHL → Settings → Contacts → Custom Fields
+            - Crea field: "Campaign Source" (tipo texto)
+            - Asigna al crear leads
+            - Sistema lee: contact.customFields['Campaign Source']
+            ```
+            
+            **Opción 3 - Conversaciones (Fuente de Verdad):**
+            ```
+            - Primera interacción = primer touchpoint
+            - Sistema puede parsear de primer mensaje
+            ```
+            
+            ### 📊 Cómo Encontrar de Dónde Vino Joe Cherian:
+            1. Ve a GHL → Busca contacto Joe Cherian
+            2. Pestaña "Contact" → busca:
+               - **Tags**: busca patrones como "facebook", "campaign", "source"
+               - **Custom Fields**: revisa campo "Campaign Source" o similar
+               - **Notas**: primer contacto documentado
+            3. O revisa **Conversations** → primer mensaje será el primer touchpoint
+            
+            ### ⚡ Próximos Pasos:
+            1. Implementa **tagging automático** en GHL flujos
+            2. O configura **custom field "Campaign Source"**
+            3. Dashboard automáticamente reconocerá y reportará campañas
+            
+            **Sin acción**: Solo ves por broker (porque es lo disponible de oportunidades)
+            **Con acción**: Ves por campaña, ROI por fuente, mejor lead source → **Decisiones estratégicas**
             """)
     
     def _render_alerts(self):
