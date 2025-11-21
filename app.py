@@ -364,7 +364,12 @@ Retorna un JSON con esta estructura (SOLO el JSON, sin explicaciones):
             ]
         )
         
-        response_text = response.content[0].text
+        response_text = ""
+        for block in response.content:
+            if hasattr(block, 'text'):
+                response_text = block.text
+                break
+        
         # Extraer JSON del response
         try:
             classification = json.loads(response_text)
@@ -425,6 +430,7 @@ def fetch_ghl_context(ghl_client, keywords, query, user_name="Usuario"):
         classification = classify_user_intent(query, user_name)
         
         # Si Claude no puede clasificar, usar detección de keywords como fallback
+        time_period = None
         if classification:
             intent = classification.get('intent', 'general_question')
             filters = classification.get('filters', {})
@@ -658,9 +664,10 @@ def get_ai_response(user_query, context_data, chat_history, user_name):
             messages=messages
         )
         
-        for block in response.content:
-            if hasattr(block, 'text'):
-                return block.text
+        if response and response.content:
+            for block in response.content:
+                if hasattr(block, 'text'):
+                    return block.text
         
         return "Hmm... No recibí una respuesta clara de los espíritus de la sabiduría."
     except Exception as e:
