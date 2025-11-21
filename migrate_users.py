@@ -191,12 +191,10 @@ def migrate_users():
     failed = 0
     
     for username, user_data in USERS_TO_MIGRATE.items():
-        # Verificar si usuario ya existe
         if db.user_exists(username):
             print(f"  ⏭️  {username} - Ya existe, omitido")
             continue
         
-        # Crear usuario
         success, user_id = db.create_user(
             username=username,
             password=user_data["password"],
@@ -218,7 +216,6 @@ def migrate_users():
     print(f"\n✨ Migración completada:")
     print(f"  ✅ Creados: {created}")
     print(f"  ❌ Fallidos: {failed}")
-    print(f"  ⏭️  Duplicados/Omitidos: {len(USERS_TO_MIGRATE) - created - failed}")
 
 if __name__ == "__main__":
     migrate_users()
