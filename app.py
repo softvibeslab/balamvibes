@@ -24,6 +24,9 @@ from new_ui_sections import show_user_management, show_my_profile, show_chat_his
 DEFAULT_MODEL_STR = "claude-sonnet-4-20250514"
 # </important_do_not_delete>
 
+# Pipeline ID de "Selvadentro - Pipeline de Ventas" en GoHighLevel
+SELVADENTRO_PIPELINE_ID = "KyNOSde1KcPIVcjKPS8y"
+
 class GHLClient:
     BASE_URL = "https://services.leadconnectorhq.com"
     
@@ -54,6 +57,7 @@ class GHLClient:
             return {"error": str(e), "message": "Error al conectar con GoHighLevel API"}
     
     def search_opportunities(self, pipeline_id=None, status=None, limit=20, assigned_to=None):
+        """Busca oportunidades con parámetros básicos (sin paginación)"""
         params = {
             "location_id": self.location_id,
             "limit": limit
@@ -71,16 +75,83 @@ class GHLClient:
         
         return self._make_request("GET", "/opportunities/search", params=params)
     
-    def get_all_team_opportunities(self, user_ids, limit=100):
+    def search_opportunities_paginated(self, pipeline_id=None, status=None, assigned_to=None, max_results=None):
+        """Busca TODAS las oportunidades usando paginación cursor-based de GHL"""
         all_opportunities = []
-        for user_id in user_ids:
-            result = self.search_opportunities(assigned_to=user_id, limit=limit)
+        params = {
+            "location_id": self.location_id,
+            "limit": 100  # Máximo por página
+        }
+        
+        if assigned_to is not None:
+            params["assigned_to"] = assigned_to
+        elif self.user_id:
+            params["assigned_to"] = self.user_id
+            
+        if pipeline_id:
+            params["pipelineId"] = pipeline_id
+        if status:
+            params["status"] = status
+        
+        page_count = 0
+        max_pages = 50  # Límite de seguridad para evitar loops infinitos
+        
+        while page_count < max_pages:
+            result = self._make_request("GET", "/opportunities/search", params=params)
+            
             if result and not result.get('error'):
                 opps = result.get('opportunities', result.get('data', []))
-                if isinstance(opps, list):
-                    for opp in opps:
-                        opp['assigned_user_id'] = user_id
-                        all_opportunities.append(opp)
+                if isinstance(opps, list) and opps:
+                    all_opportunities.extend(opps)
+                    
+                    # Verificar si llegamos al límite deseado
+                    if max_results and len(all_opportunities) >= max_results:
+                        all_opportunities = all_opportunities[:max_results]
+                        break
+                    
+                    # Verificar si hay más páginas
+                    meta = result.get('meta', {})
+                    next_page_url = meta.get('nextPageUrl')
+                    
+                    if not next_page_url:
+                        # No hay más páginas
+                        break
+                    
+                    # Obtener parámetros de paginación para siguiente página
+                    start_after = meta.get('startAfter')
+                    start_after_id = meta.get('startAfterId')
+                    
+                    if start_after and start_after_id:
+                        params['startAfter'] = start_after
+                        params['startAfterId'] = start_after_id
+                        page_count += 1
+                    else:
+                        break
+                else:
+                    break
+            else:
+                break
+        
+        return all_opportunities
+    
+    def get_all_team_opportunities(self, user_ids, pipeline_id=None, max_results_per_user=None):
+        """Obtiene TODAS las oportunidades del equipo usando paginación.
+        
+        Args:
+            user_ids: Lista de IDs de usuarios
+            pipeline_id: ID del pipeline para filtrar (None = todos los pipelines)
+            max_results_per_user: Límite de resultados por usuario (None = traer todos)
+        """
+        all_opportunities = []
+        for user_id in user_ids:
+            opps = self.search_opportunities_paginated(
+                pipeline_id=pipeline_id,
+                assigned_to=user_id,
+                max_results=max_results_per_user
+            )
+            for opp in opps:
+                opp['assigned_user_id'] = user_id
+                all_opportunities.append(opp)
         return all_opportunities
     
     def get_pipelines(self):
@@ -727,6 +798,7 @@ Si no hay eventos programados, sugiere actividades productivas para el día basa
     return get_ai_response(today_events_prompt, context_data, [], user_name)
 
 def get_admin_team_dashboard(ghl_client, user_name):
+    """Dashboard ejecutivo con TODAS las oportunidades del Pipeline de Ventas"""
     broker_ids = {
         "jVFCuWoAZEFJ7x85sJTz": "Mafer Cienfuegos",
         "NbVUWwCOFUA5phlcZpGm": "Mariano Molina",
@@ -738,17 +810,43 @@ def get_admin_team_dashboard(ghl_client, user_name):
     context_data = {}
     
     try:
-        all_opps = ghl_client.get_all_team_opportunities(list(broker_ids.keys()), limit=30)
+        # Traer TODAS las oportunidades del pipeline de ventas usando paginación
+        all_opps = ghl_client.get_all_team_opportunities(
+            list(broker_ids.keys()), 
+            pipeline_id=SELVADENTRO_PIPELINE_ID  # Filtrar por Pipeline de Ventas
+        )
         
         summarized_data = {
             "total_opportunities": len(all_opps),
-            "by_broker": {}
+            "pipeline_name": "Selvadentro - Pipeline de Ventas",
+            "by_broker": {},
+            "by_status": {}
         }
         
+        # Contar por status global
+        status_counts = {}
+        for opp in all_opps:
+            status = opp.get('status', 'unknown')
+            status_counts[status] = status_counts.get(status, 0) + 1
+        summarized_data["by_status"] = status_counts
+        
+        # Análisis por broker
         for broker_id, broker_name in broker_ids.items():
             broker_opps = [opp for opp in all_opps if opp.get('assigned_user_id') == broker_id]
+            
+            # Contar por status de este broker
+            broker_status = {}
+            for opp in broker_opps:
+                status = opp.get('status', 'unknown')
+                broker_status[status] = broker_status.get(status, 0) + 1
+            
+            # Calcular valor total del pipeline
+            total_value = sum(opp.get('monetaryValue', 0) for opp in broker_opps)
+            
             summarized_data["by_broker"][broker_name] = {
                 "count": len(broker_opps),
+                "total_value": total_value,
+                "by_status": broker_status,
                 "sample_opportunities": [
                     {
                         "name": opp.get('name', 'Sin nombre'),
@@ -805,6 +903,7 @@ Usa formato markdown profesional con tablas y visualización clara de datos."""
     return get_ai_response(dashboard_prompt, context_data, [], user_name)
 
 def get_admin_team_performance(ghl_client, user_name):
+    """Análisis de rendimiento con TODAS las oportunidades del Pipeline de Ventas"""
     broker_ids = {
         "jVFCuWoAZEFJ7x85sJTz": "Mafer Cienfuegos",
         "NbVUWwCOFUA5phlcZpGm": "Mariano Molina",
@@ -816,19 +915,41 @@ def get_admin_team_performance(ghl_client, user_name):
     context_data = {}
     
     try:
-        all_opps = ghl_client.get_all_team_opportunities(list(broker_ids.keys()), limit=30)
+        # Traer TODAS las oportunidades del pipeline de ventas usando paginación
+        all_opps = ghl_client.get_all_team_opportunities(
+            list(broker_ids.keys()), 
+            pipeline_id=SELVADENTRO_PIPELINE_ID  # Filtrar por Pipeline de Ventas
+        )
         
         summarized_data = {
             "total_opportunities": len(all_opps),
-            "by_broker": {}
+            "pipeline_name": "Selvadentro - Pipeline de Ventas",
+            "by_broker": {},
+            "by_status": {}
         }
         
+        # Contar por status global
+        status_counts = {}
+        for opp in all_opps:
+            status = opp.get('status', 'unknown')
+            status_counts[status] = status_counts.get(status, 0) + 1
+        summarized_data["by_status"] = status_counts
+        
+        # Análisis detallado por broker
         for broker_id, broker_name in broker_ids.items():
             broker_opps = [opp for opp in all_opps if opp.get('assigned_user_id') == broker_id]
             total_value = sum(opp.get('monetaryValue', 0) for opp in broker_opps)
+            
+            # Contar por status de este broker
+            broker_status = {}
+            for opp in broker_opps:
+                status = opp.get('status', 'unknown')
+                broker_status[status] = broker_status.get(status, 0) + 1
+            
             summarized_data["by_broker"][broker_name] = {
                 "count": len(broker_opps),
                 "total_value": total_value,
+                "by_status": broker_status,
                 "top_opportunities": [
                     {
                         "name": opp.get('name', 'Sin nombre'),
@@ -878,6 +999,7 @@ Sé específico y basado en datos reales."""
     return get_ai_response(performance_prompt, context_data, [], user_name)
 
 def get_admin_critical_kpis(ghl_client, user_name):
+    """KPIs críticos del negocio con TODAS las oportunidades del Pipeline de Ventas"""
     broker_ids = {
         "jVFCuWoAZEFJ7x85sJTz": "Mafer Cienfuegos",
         "NbVUWwCOFUA5phlcZpGm": "Mariano Molina",
@@ -889,7 +1011,11 @@ def get_admin_critical_kpis(ghl_client, user_name):
     context_data = {}
     
     try:
-        all_opps = ghl_client.get_all_team_opportunities(list(broker_ids.keys()), limit=50)
+        # Traer TODAS las oportunidades del pipeline de ventas usando paginación
+        all_opps = ghl_client.get_all_team_opportunities(
+            list(broker_ids.keys()), 
+            pipeline_id=SELVADENTRO_PIPELINE_ID  # Filtrar por Pipeline de Ventas
+        )
         
         total_value = sum(opp.get('monetaryValue', 0) for opp in all_opps)
         avg_deal_size = total_value / len(all_opps) if all_opps else 0
@@ -1261,9 +1387,13 @@ def show_chat_interface():
                             "UZa6pmz2KCBTAXgEGXE8": "Gonzalo Caro",
                             "vWerQ2MELDsCSFFKxkJQ": "Jaqueline Selvadentro"
                         }
-                        all_opps = ghl_client.get_all_team_opportunities(list(broker_ids.keys()), limit=30)
+                        # Traer TODAS las oportunidades del pipeline de ventas usando paginación
+                        all_opps = ghl_client.get_all_team_opportunities(
+                            list(broker_ids.keys()), 
+                            pipeline_id=SELVADENTRO_PIPELINE_ID  # Filtrar por Pipeline de Ventas
+                        )
                         
-                        summarized_data = {"by_broker": {}}
+                        summarized_data = {"by_broker": {}, "total_opportunities": len(all_opps)}
                         for broker_id, broker_name in broker_ids.items():
                             broker_opps = [opp for opp in all_opps if opp.get('assigned_user_id') == broker_id]
                             summarized_data["by_broker"][broker_name] = {
