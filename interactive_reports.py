@@ -186,6 +186,15 @@ class AdminInteractiveDashboard:
                 InteractiveReportState.next_step()
                 st.rerun()
         
+        col3, col4 = st.columns(2)
+        
+        with col3:
+            if st.button("🤖 AI Intelligence", use_container_width=True):
+                InteractiveReportState.start_report('admin_dashboard')
+                InteractiveReportState.set_filter('view_type', 'ai_intelligence')
+                InteractiveReportState.next_step()
+                st.rerun()
+        
         st.divider()
         if st.button("❌ Cerrar Dashboard Interactivo"):
             InteractiveReportState.clear()
@@ -209,6 +218,8 @@ class AdminInteractiveDashboard:
             self._render_broker_performance()
         elif view_type == 'alerts':
             self._render_alerts()
+        elif view_type == 'ai_intelligence':
+            self._render_ai_intelligence()
         
         st.divider()
         col1, col2 = st.columns(2)
@@ -488,6 +499,170 @@ class AdminInteractiveDashboard:
                     InteractiveReportState.set_drill_down({'broker_id': broker_id, 'broker_name': stats['name']})
                     InteractiveReportState.set_step(2)
                     st.rerun()
+    
+    def _render_ai_intelligence(self):
+        """Renderiza análisis AI - Campañas, Leads, Propensidad"""
+        st.markdown("## 🤖 AI Intelligence - Análisis Estratégico")
+        
+        # Cargar oportunidades
+        opportunities = InteractiveReportState.get_cached_data('opportunities')
+        if opportunities is None:
+            with st.spinner("Analizando datos con IA..."):
+                result = self.ghl_client.get_all_team_opportunities(
+                    user_ids=self.broker_ids,
+                    pipeline_id=self.pipeline_id,
+                    max_results_per_user=100
+                )
+                opportunities = result.get('opportunities', [])
+                InteractiveReportState.cache_data('opportunities', opportunities)
+        
+        filtered_opps = self._apply_filters(opportunities)
+        
+        # ============ SECCIÓN 1: ANÁLISIS DE CAMPAÑAS ============
+        with st.expander("📊 Análisis de Campañas & ROI", expanded=True):
+            try:
+                analyzer = CampaignAnalyzer(filtered_opps)
+                analysis = analyzer.analyze_campaigns()
+                recommendations = analyzer.get_campaign_recommendations()
+                
+                # Métricas principales
+                col1, col2, col3, col4 = st.columns(4)
+                with col1:
+                    st.metric("Campañas Activas", analysis['total_campaigns'])
+                with col2:
+                    st.metric("Total Oportunidades", analysis['total_opportunities'])
+                with col3:
+                    st.metric("Conversión Promedio", f"{analysis['avg_conversion_rate']:.1f}%")
+                with col4:
+                    st.metric("Pipeline Total", f"${analysis['total_pipeline_value']:,.0f}")
+                
+                st.divider()
+                
+                # Mejor campaña
+                best = analysis['best_campaign']
+                if best:
+                    st.markdown(f"### ⭐ Mejor Campaña: **{best['campaign']}**")
+                    
+                    col1, col2, col3, col4 = st.columns(4)
+                    with col1:
+                        st.metric("Opps", best['total_opportunities'])
+                    with col2:
+                        st.metric("Valor Total", f"${best['total_value']:,.0f}")
+                    with col3:
+                        st.metric("Conversión", f"{best['conversion_rate']:.1f}%")
+                    with col4:
+                        st.metric("Promedio/Lead", f"${best['avg_opportunity_value']:,.0f}")
+                
+                # Recomendaciones
+                st.markdown("### 🎯 Recomendaciones Estratégicas")
+                for i, rec in enumerate(recommendations, 1):
+                    st.info(rec)
+                
+                # Top 5 campañas
+                st.markdown("### 📈 Ranking de Campañas")
+                for i, camp in enumerate(analysis['summary'][:5], 1):
+                    with st.expander(f"{i}. {camp['campaign']} - ${camp['total_value']:,.0f}"):
+                        col1, col2 = st.columns(2)
+                        with col1:
+                            st.metric("Oportunidades", camp['total_opportunities'])
+                            st.metric("Ganadas", camp['won_opportunities'])
+                        with col2:
+                            st.metric("Conversión", f"{camp['conversion_rate']:.1f}%")
+                            st.metric("Win Rate", f"{camp['win_rate']:.1f}%")
+                        
+                        if camp['top_opps']:
+                            st.markdown("**Top Oportunidades:**")
+                            for opp in camp['top_opps'][:3]:
+                                st.caption(f"• {opp.get('name', 'N/A')} - ${float(opp.get('monetaryValue', 0) or 0):,.0f}")
+                                
+            except Exception as e:
+                st.error(f"Error en análisis de campañas: {str(e)}")
+        
+        # ============ SECCIÓN 2: LEAD INTELLIGENCE ============
+        with st.expander("🔍 Lead Intelligence & Propensidad", expanded=True):
+            try:
+                # Análisis de fuentes
+                source_analysis = LeadIntelligence.analyze_lead_source_value(filtered_opps)
+                
+                if source_analysis['best_source']:
+                    st.markdown(f"### 🏆 Mejor Fuente: **{source_analysis['best_source']}")
+                    best_metrics = source_analysis['best_source_metrics']
+                    
+                    col1, col2, col3, col4 = st.columns(4)
+                    with col1:
+                        st.metric("Leads", best_metrics['count'])
+                    with col2:
+                        st.metric("Valor Promedio", f"${best_metrics['avg_value']:,.0f}")
+                    with col3:
+                        st.metric("Valor Total", f"${best_metrics['total_value']:,.0f}")
+                    with col4:
+                        st.metric("Conversión", f"{best_metrics['conversion_rate']:.1f}%")
+                
+                # Top leads por propensidad
+                st.markdown("### 🎯 Top 10 Leads - Propensidad a Compra")
+                
+                scored_opps = []
+                for opp in filtered_opps[:50]:  # Analizar top 50
+                    propensity = LeadIntelligence.predict_propensity_to_buy(opp)
+                    scored_opps.append({
+                        'name': opp.get('name', 'Sin nombre'),
+                        'contact': opp.get('contactName', 'N/A'),
+                        'broker': opp.get('assignedUserName', 'N/A'),
+                        'value': float(opp.get('monetaryValue', 0) or 0),
+                        'stage': opp.get('pipelineStageName', 'N/A'),
+                        **propensity
+                    })
+                
+                top_10 = sorted(scored_opps, key=lambda x: x['propensity_score'], reverse=True)[:10]
+                
+                for i, lead in enumerate(top_10, 1):
+                    col1, col2, col3 = st.columns([3, 1, 1])
+                    with col1:
+                        st.write(f"**#{i}** {lead['name']} ({lead['contact']})")
+                        st.caption(f"🏢 {lead['broker']} | 💰 ${lead['value']:,.0f} | 📊 {lead['stage']}")
+                        st.caption(lead['recommendation'])
+                    with col2:
+                        st.metric("Score", f"{lead['propensity_score']:.0f}", delta=None)
+                    with col3:
+                        st.write(lead['category'])
+                    
+                    st.divider()
+                        
+            except Exception as e:
+                st.error(f"Error en Lead Intelligence: {str(e)}")
+        
+        # ============ SECCIÓN 3: DATA HEALTH CHECK ============
+        with st.expander("⚠️ Data Health & Limitaciones", expanded=False):
+            st.markdown("""
+            ### 📌 Limitaciones Actuales Identificadas:
+            
+            **❌ Datos Faltantes en GHL API:**
+            - **Campaign Attribution**: No hay campo 'source' o 'campaign' en oportunidades (estándar GHL)
+            - **UTM Parameters**: No disponible en API REST de GHL
+            - **Facebook Pixel Data**: Requiere integración directa con Meta (no vía GHL)
+            - **Ad Set Details**: No expuesto en GHL API
+            
+            **✅ Datos Disponibles:**
+            - Oportunidades + valores monetarios
+            - Broker/Usuario asignado
+            - Pipeline stages
+            - Contactos + nombres
+            - Fechas de creación
+            - Tags (si se usan manualmente)
+            - Custom fields (si se configuraron en GHL)
+            
+            ### 🎯 Solución Recomendada:
+            1. **Implementar tagging manual**: Agrega tags como "facebook-campaign-1", "google-ads", "referral" a contactos
+            2. **Custom fields en GHL**: Crea custom field "Fuente de Campaña" en contacts
+            3. **Historial de conversaciones**: Guarda primer touchpoint en notas del contacto
+            4. **Google Analytics 4**: Usa GA4 + UTM para tracking web (fuera de GHL)
+            
+            ### 📊 Datos de Joe Cherian:
+            Para encontrar de dónde vino Joe, necesitas:
+            - Revisar su perfil en GHL → pestaña de contacto → buscar tags o custom fields
+            - Revisar notas del primer contacto
+            - Revisar en Google Analytics si llegó vía web
+            """)
     
     def _render_alerts(self):
         """Muestra alertas y urgencias"""
