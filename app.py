@@ -1255,28 +1255,11 @@ def show_chat_interface():
         # Sidebar para chat
         if st.session_state.get('show_section') == 'chat':
             if is_admin:
-                st.header("👑 Panel de Administrador")
-                st.markdown("**Comandos Ejecutivos:**")
-                st.markdown("- `/dashboard_general` - Vista completa del equipo")
-                st.markdown("- `/rendimiento_equipo` - Análisis detallado")
-                st.markdown("- `/kpis_criticos` - KPIs del negocio")
-                st.markdown("- `/top_performers` - Mejores brokers")
-                
-                st.divider()
-                st.markdown("**💡 Sugerencias de Consulta:**")
-                st.markdown("- *¿Cuál es el valor total del pipeline?*")
-                st.markdown("- *¿Qué broker tiene mejor conversión?*")
-                st.markdown("- *¿Cuántas oportunidades tiene cada broker?*")
-                st.markdown("- *¿Qué deals necesitan atención urgente?*")
-                st.markdown("- *Dame un análisis comparativo del equipo*")
+                st.markdown("### 👑 Panel de Administrador")
+                st.markdown("Acceso completo a métricas del equipo")
             else:
-                st.header("⚡ Acciones Rápidas")
-                st.markdown("**Comandos Disponibles:**")
-                st.markdown("- `/estrategia` - Plan diario")
-                st.markdown("- `/resumen` - Resumen actual")
-                st.markdown("- `/resumen_semanal` - Resumen semanal")
-                st.markdown("- `/top_leads` - Top guardianes")
-                st.markdown("- `/eventos_hoy` - Agenda del día")
+                st.markdown("### ⚡ Acciones Rápidas")
+                st.markdown("Herramientas para tu día a día")
         
         st.divider()
         
@@ -1287,66 +1270,173 @@ def show_chat_interface():
         )
         
         if is_admin:
-            if st.button("📊 Dashboard General", use_container_width=True):
-                with st.spinner("Generando dashboard del equipo..."):
-                    dashboard = get_admin_team_dashboard(ghl_client_sidebar, st.session_state.name)
+            # Reportes Ejecutivos
+            st.markdown("**📊 Reportes Ejecutivos**")
+            
+            col1, col2 = st.columns(2)
+            with col1:
+                if st.button("📊 Dashboard", use_container_width=True, key="btn_dashboard"):
+                    with st.spinner("Generando dashboard..."):
+                        dashboard = get_admin_team_dashboard(ghl_client_sidebar, st.session_state.name)
+                        st.session_state.messages.append({
+                            "role": "assistant",
+                            "content": dashboard
+                        })
+                        st.rerun()
+                
+                if st.button("🎯 KPIs", use_container_width=True, key="btn_kpis"):
+                    with st.spinner("Calculando KPIs..."):
+                        kpis = get_admin_critical_kpis(ghl_client_sidebar, st.session_state.name)
+                        st.session_state.messages.append({
+                            "role": "assistant",
+                            "content": kpis
+                        })
+                        st.rerun()
+            
+            with col2:
+                if st.button("📈 Rendimiento", use_container_width=True, key="btn_performance"):
+                    with st.spinner("Analizando rendimiento..."):
+                        performance = get_admin_team_performance(ghl_client_sidebar, st.session_state.name)
+                        st.session_state.messages.append({
+                            "role": "assistant",
+                            "content": performance
+                        })
+                        st.rerun()
+                
+                if st.button("🏆 Top Brokers", use_container_width=True, key="btn_top"):
+                    with st.spinner("Analizando mejores brokers..."):
+                        performance = get_admin_team_performance(ghl_client_sidebar, st.session_state.name)
+                        st.session_state.messages.append({
+                            "role": "assistant",
+                            "content": performance
+                        })
+                        st.rerun()
+            
+            st.markdown("")
+            st.markdown("**💡 Consultas Rápidas**")
+            
+            # Sugerencias clickables para admin
+            if st.button("💰 Valor total del pipeline", use_container_width=True, key="sug_pipeline"):
+                st.session_state.messages.append({
+                    "role": "user",
+                    "content": "¿Cuál es el valor total del pipeline?"
+                })
+                with st.spinner("Balam está reflexionando..."):
+                    response = get_admin_critical_kpis(ghl_client_sidebar, st.session_state.name)
                     st.session_state.messages.append({
                         "role": "assistant",
-                        "content": dashboard
+                        "content": response
                     })
                     st.rerun()
             
-            if st.button("📈 Rendimiento Equipo", use_container_width=True):
-                with st.spinner("Analizando rendimiento..."):
-                    performance = get_admin_team_performance(ghl_client_sidebar, st.session_state.name)
+            if st.button("📊 Oportunidades por broker", use_container_width=True, key="sug_opps"):
+                st.session_state.messages.append({
+                    "role": "user",
+                    "content": "¿Cuántas oportunidades tiene cada broker?"
+                })
+                with st.spinner("Balam está reflexionando..."):
+                    response = get_admin_team_performance(ghl_client_sidebar, st.session_state.name)
                     st.session_state.messages.append({
                         "role": "assistant",
-                        "content": performance
+                        "content": response
                     })
                     st.rerun()
             
-            if st.button("🎯 KPIs Críticos", use_container_width=True):
-                with st.spinner("Calculando KPIs..."):
-                    kpis = get_admin_critical_kpis(ghl_client_sidebar, st.session_state.name)
+            if st.button("🔥 Deals urgentes", use_container_width=True, key="sug_urgent"):
+                st.session_state.messages.append({
+                    "role": "user",
+                    "content": "¿Qué deals necesitan atención urgente?"
+                })
+                with st.spinner("Balam está reflexionando..."):
+                    response = get_admin_team_dashboard(ghl_client_sidebar, st.session_state.name)
                     st.session_state.messages.append({
                         "role": "assistant",
-                        "content": kpis
+                        "content": response
                     })
                     st.rerun()
         else:
-            if st.button("🎯 Plan Diario", use_container_width=True):
-                with st.spinner("Generando estrategia..."):
-                    strategy = generate_daily_strategy(ghl_client_sidebar, st.session_state.name)
+            # Herramientas Diarias para Brokers
+            st.markdown("**🎯 Herramientas Diarias**")
+            
+            col1, col2 = st.columns(2)
+            with col1:
+                if st.button("🎯 Plan Diario", use_container_width=True, key="btn_plan"):
+                    with st.spinner("Generando estrategia..."):
+                        strategy = generate_daily_strategy(ghl_client_sidebar, st.session_state.name)
+                        st.session_state.messages.append({
+                            "role": "assistant",
+                            "content": strategy
+                        })
+                        st.rerun()
+                
+                if st.button("🏆 Top Leads", use_container_width=True, key="btn_leads"):
+                    with st.spinner("Analizando guardianes..."):
+                        top_leads = get_top_leads(ghl_client_sidebar, st.session_state.name)
+                        st.session_state.messages.append({
+                            "role": "assistant",
+                            "content": top_leads
+                        })
+                        st.rerun()
+            
+            with col2:
+                if st.button("📊 Mi Resumen", use_container_width=True, key="btn_summary"):
+                    with st.spinner("Generando resumen..."):
+                        summary = generate_performance_summary(ghl_client_sidebar, st.session_state.name)
+                        st.session_state.messages.append({
+                            "role": "assistant",
+                            "content": summary
+                        })
+                        st.rerun()
+                
+                if st.button("📅 Agenda Hoy", use_container_width=True, key="btn_events"):
+                    with st.spinner("Consultando agenda..."):
+                        events = get_today_events(ghl_client_sidebar, st.session_state.name)
+                        st.session_state.messages.append({
+                            "role": "assistant",
+                            "content": events
+                        })
+                        st.rerun()
+            
+            st.markdown("")
+            st.markdown("**💡 Consultas Rápidas**")
+            
+            # Sugerencias clickables para brokers
+            if st.button("📈 ¿Cómo voy este mes?", use_container_width=True, key="sug_month"):
+                st.session_state.messages.append({
+                    "role": "user",
+                    "content": "¿Cómo voy este mes?"
+                })
+                with st.spinner("Balam está reflexionando..."):
+                    response = generate_performance_summary(ghl_client_sidebar, st.session_state.name)
                     st.session_state.messages.append({
                         "role": "assistant",
-                        "content": strategy
+                        "content": response
                     })
                     st.rerun()
             
-            if st.button("📊 Resumen de Rendimiento", use_container_width=True):
-                with st.spinner("Generando resumen..."):
-                    summary = generate_performance_summary(ghl_client_sidebar, st.session_state.name)
+            if st.button("🎯 ¿Qué santuarios priorizar?", use_container_width=True, key="sug_priority"):
+                st.session_state.messages.append({
+                    "role": "user",
+                    "content": "¿Qué santuarios debo priorizar hoy?"
+                })
+                with st.spinner("Balam está reflexionando..."):
+                    response = get_top_leads(ghl_client_sidebar, st.session_state.name)
                     st.session_state.messages.append({
                         "role": "assistant",
-                        "content": summary
+                        "content": response
                     })
                     st.rerun()
             
-            if st.button("🏆 Top Guardianes", use_container_width=True):
-                with st.spinner("Analizando guardianes..."):
-                    top_leads = get_top_leads(ghl_client_sidebar, st.session_state.name)
+            if st.button("📅 ¿Qué eventos tengo?", use_container_width=True, key="sug_calendar"):
+                st.session_state.messages.append({
+                    "role": "user",
+                    "content": "¿Qué eventos tengo hoy?"
+                })
+                with st.spinner("Balam está reflexionando..."):
+                    response = get_today_events(ghl_client_sidebar, st.session_state.name)
                     st.session_state.messages.append({
                         "role": "assistant",
-                        "content": top_leads
-                    })
-                    st.rerun()
-            
-            if st.button("📅 Eventos de Hoy", use_container_width=True):
-                with st.spinner("Consultando agenda..."):
-                    events = get_today_events(ghl_client_sidebar, st.session_state.name)
-                    st.session_state.messages.append({
-                        "role": "assistant",
-                        "content": events
+                        "content": response
                     })
                     st.rerun()
     

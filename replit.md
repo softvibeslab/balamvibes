@@ -99,7 +99,24 @@ Preferred communication style: Simple, everyday language.
 
 # Recent Changes
 
-## Bug Fixes: Broker Mapping & API Parameters (November 21, 2025) ✅ **LATEST**
+## UX Improvements: Interactive Sidebar (November 21, 2025) ✅ **LATEST**
+
+### Redesigned Sidebar Interface
+- **Eliminated markdown text lists**: Replaced static text with interactive button-based navigation
+- **Grid Layout**: Organized buttons in 2-column grid for better visual hierarchy
+- **Role-Specific Design**:
+  - **Admin Panel**: "Reportes Ejecutivos" section with Dashboard, KPIs, Rendimiento, Top Brokers
+  - **Broker Tools**: "Herramientas Diarias" section with Plan Diario, Mi Resumen, Top Leads, Agenda Hoy
+- **Clickable Quick Queries**: Added "Consultas Rápidas" buttons that auto-execute common questions
+  - Admin queries: Valor pipeline, Oportunidades por broker, Deals urgentes
+  - Broker queries: ¿Cómo voy?, ¿Qué priorizar?, ¿Qué eventos tengo?
+- **Benefits**: 
+  - More intuitive and user-friendly
+  - Single-click access to all features
+  - No need to remember slash commands
+  - Visual consistency with Selvadentro brand
+
+## Bug Fixes: Broker Mapping & API Parameters (November 21, 2025)
 
 ### Critical Data Corrections
 - **Fixed broker_ids mapping**: Removed Carlos Méndez (AGENCY-ADMIN) and Gonzalo Caro (ACCOUNT-ADMIN) from team reports
