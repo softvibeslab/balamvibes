@@ -5,14 +5,23 @@ from datetime import datetime
 import json
 import hashlib
 import hmac
+import time
 
 class Database:
     def __init__(self):
         self.database_url = os.environ.get('DATABASE_URL')
         self.init_database()
     
-    def get_connection(self):
-        return psycopg2.connect(self.database_url)
+    def get_connection(self, max_retries=3):
+        """Get database connection with retry logic for SSL errors"""
+        for attempt in range(max_retries):
+            try:
+                return psycopg2.connect(self.database_url)
+            except psycopg2.OperationalError as e:
+                if attempt < max_retries - 1 and "SSL" in str(e):
+                    time.sleep(0.5 * (attempt + 1))
+                    continue
+                raise
     
     def hash_password(self, password):
         """Hash password using SHA-256"""
