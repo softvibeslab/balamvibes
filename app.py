@@ -14,6 +14,7 @@ from reportlab.lib.units import inch
 import io
 from new_ui_sections import show_user_management, show_my_profile, show_chat_history
 from ghl_client_factory import GHLClientFactory
+from interactive_reports import AdminInteractiveDashboard, BrokerInteractiveAssistant, InteractiveReportState
 
 # <important_code_snippet_instructions>
 # The newest Anthropic model is "claude-sonnet-4-20250514", not "claude-3-7-sonnet-20250219", "claude-3-5-sonnet-20241022" nor "claude-3-sonnet-20240229". 
@@ -1288,6 +1289,14 @@ def show_chat_interface():
             # Reportes Ejecutivos
             st.markdown("**📊 Reportes Ejecutivos**")
             
+            # Nuevo: Dashboard Interactivo
+            if st.button("🔍 Dashboard Interactivo", use_container_width=True, key="btn_interactive_dash", type="primary"):
+                st.session_state.show_section = "interactive_dashboard"
+                InteractiveReportState.clear()  # Limpiar estado previo
+                st.rerun()
+            
+            st.markdown("")  # Separador visual
+            
             col1, col2 = st.columns(2)
             with col1:
                 if st.button("📊 Dashboard", use_container_width=True, key="btn_dashboard"):
@@ -1468,6 +1477,21 @@ def show_chat_interface():
         return
     elif show_section == 'chat_history':
         show_chat_history()
+        return
+    elif show_section == 'interactive_dashboard':
+        # Dashboard Interactivo para Admins
+        ghl_client_dash = create_ghl_client_for_user(
+            st.session_state.ghl_api_token,
+            st.session_state.ghl_location_id,
+            st.session_state.ghl_user_id,
+            st.session_state.get('user_id')
+        )
+        dashboard = AdminInteractiveDashboard(
+            ghl_client=ghl_client_dash,
+            broker_ids=list(BROKER_IDS.values()),
+            pipeline_id=PIPELINE_ID
+        )
+        dashboard.render()
         return
     
     # Sección de Chat (por defecto)
