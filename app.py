@@ -27,6 +27,15 @@ DEFAULT_MODEL_STR = "claude-sonnet-4-20250514"
 # Pipeline ID de "Selvadentro - Pipeline de Ventas" en GoHighLevel
 SELVADENTRO_PIPELINE_ID = "KyNOSde1KcPIVcjKPS8y"
 
+# IDs de los 4 brokers ACCOUNT-USER (fuente única de verdad)
+# Solo estos usuarios deben aparecer en reportes de equipo
+BROKER_IDS = {
+    "jVFCuWoAZEFJ7x85sJTz": "Mafer Cienfuegos",
+    "NbVUWwCOFUA5phlcZpGm": "Mariano Molina",
+    "vWerQ2MELDsCSFFKxkJQ": "Jaqueline Selvadentro",
+    "JWk2YNalQyKuRPFnBelC": "Pablo Saracho"
+}
+
 class GHLClient:
     BASE_URL = "https://services.leadconnectorhq.com"
     
@@ -851,20 +860,12 @@ Si no hay eventos programados, sugiere actividades productivas para el día basa
 
 def get_admin_team_dashboard(ghl_client, user_name):
     """Dashboard ejecutivo con TODAS las oportunidades del Pipeline de Ventas"""
-    broker_ids = {
-        "jVFCuWoAZEFJ7x85sJTz": "Mafer Cienfuegos",
-        "NbVUWwCOFUA5phlcZpGm": "Mariano Molina",
-        "gDXm4rIB6In8qkt5uzJY": "Carlos Méndez",
-        "UZa6pmz2KCBTAXgEGXE8": "Gonzalo Caro",
-        "vWerQ2MELDsCSFFKxkJQ": "Jaqueline Selvadentro"
-    }
-    
     context_data = {}
     
     try:
         # Traer TODAS las oportunidades del pipeline de ventas usando paginación
         result = ghl_client.get_all_team_opportunities(
-            list(broker_ids.keys()), 
+            list(BROKER_IDS.keys()), 
             pipeline_id=SELVADENTRO_PIPELINE_ID  # Filtrar por Pipeline de Ventas
         )
         
@@ -890,7 +891,7 @@ def get_admin_team_dashboard(ghl_client, user_name):
         summarized_data["by_status"] = status_counts
         
         # Análisis por broker
-        for broker_id, broker_name in broker_ids.items():
+        for broker_id, broker_name in BROKER_IDS.items():
             broker_opps = [opp for opp in all_opps if opp.get('assigned_user_id') == broker_id]
             
             # Contar por status de este broker
@@ -963,20 +964,12 @@ Usa formato markdown profesional con tablas y visualización clara de datos."""
 
 def get_admin_team_performance(ghl_client, user_name):
     """Análisis de rendimiento con TODAS las oportunidades del Pipeline de Ventas"""
-    broker_ids = {
-        "jVFCuWoAZEFJ7x85sJTz": "Mafer Cienfuegos",
-        "NbVUWwCOFUA5phlcZpGm": "Mariano Molina",
-        "gDXm4rIB6In8qkt5uzJY": "Carlos Méndez",
-        "UZa6pmz2KCBTAXgEGXE8": "Gonzalo Caro",
-        "vWerQ2MELDsCSFFKxkJQ": "Jaqueline Selvadentro"
-    }
-    
     context_data = {}
     
     try:
         # Traer TODAS las oportunidades del pipeline de ventas usando paginación
         result = ghl_client.get_all_team_opportunities(
-            list(broker_ids.keys()), 
+            list(BROKER_IDS.keys()), 
             pipeline_id=SELVADENTRO_PIPELINE_ID  # Filtrar por Pipeline de Ventas
         )
         
@@ -1002,7 +995,7 @@ def get_admin_team_performance(ghl_client, user_name):
         summarized_data["by_status"] = status_counts
         
         # Análisis detallado por broker
-        for broker_id, broker_name in broker_ids.items():
+        for broker_id, broker_name in BROKER_IDS.items():
             broker_opps = [opp for opp in all_opps if opp.get('assigned_user_id') == broker_id]
             total_value = sum(opp.get('monetaryValue', 0) for opp in broker_opps)
             
@@ -1066,20 +1059,12 @@ Sé específico y basado en datos reales."""
 
 def get_admin_critical_kpis(ghl_client, user_name):
     """KPIs críticos del negocio con TODAS las oportunidades del Pipeline de Ventas"""
-    broker_ids = {
-        "jVFCuWoAZEFJ7x85sJTz": "Mafer Cienfuegos",
-        "NbVUWwCOFUA5phlcZpGm": "Mariano Molina",
-        "gDXm4rIB6In8qkt5uzJY": "Carlos Méndez",
-        "UZa6pmz2KCBTAXgEGXE8": "Gonzalo Caro",
-        "vWerQ2MELDsCSFFKxkJQ": "Jaqueline Selvadentro"
-    }
-    
     context_data = {}
     
     try:
         # Traer TODAS las oportunidades del pipeline de ventas usando paginación
         result = ghl_client.get_all_team_opportunities(
-            list(broker_ids.keys()), 
+            list(BROKER_IDS.keys()), 
             pipeline_id=SELVADENTRO_PIPELINE_ID  # Filtrar por Pipeline de Ventas
         )
         
@@ -1091,12 +1076,12 @@ def get_admin_critical_kpis(ghl_client, user_name):
             "total_opportunities": len(all_opps),
             "total_pipeline_value": total_value,
             "average_deal_size": avg_deal_size,
-            "brokers_count": len(broker_ids),
-            "avg_opportunities_per_broker": len(all_opps) / len(broker_ids) if broker_ids else 0,
+            "brokers_count": len(BROKER_IDS),
+            "avg_opportunities_per_broker": len(all_opps) / len(BROKER_IDS) if BROKER_IDS else 0,
             "by_broker_summary": {}
         }
         
-        for broker_id, broker_name in broker_ids.items():
+        for broker_id, broker_name in BROKER_IDS.items():
             broker_opps = [opp for opp in all_opps if opp.get('assigned_user_id') == broker_id]
             broker_value = sum(opp.get('monetaryValue', 0) for opp in broker_opps)
             kpi_summary["by_broker_summary"][broker_name] = {
@@ -1447,16 +1432,9 @@ def show_chat_interface():
                     
                     context_data = {}
                     if is_admin and any(kw in prompt_lower for kw in ['equipo', 'brokers', 'todos', 'comparar', 'comparación', 'general', 'completo']):
-                        broker_ids = {
-                            "jVFCuWoAZEFJ7x85sJTz": "Mafer Cienfuegos",
-                            "NbVUWwCOFUA5phlcZpGm": "Mariano Molina",
-                            "gDXm4rIB6In8qkt5uzJY": "Carlos Méndez",
-                            "UZa6pmz2KCBTAXgEGXE8": "Gonzalo Caro",
-                            "vWerQ2MELDsCSFFKxkJQ": "Jaqueline Selvadentro"
-                        }
                         # Traer TODAS las oportunidades del pipeline de ventas usando paginación
                         result = ghl_client.get_all_team_opportunities(
-                            list(broker_ids.keys()), 
+                            list(BROKER_IDS.keys()), 
                             pipeline_id=SELVADENTRO_PIPELINE_ID  # Filtrar por Pipeline de Ventas
                         )
                         
@@ -1470,7 +1448,7 @@ def show_chat_interface():
                         if result.get('errors'):
                             summarized_data['api_warnings'] = result['errors']
                         
-                        for broker_id, broker_name in broker_ids.items():
+                        for broker_id, broker_name in BROKER_IDS.items():
                             broker_opps = [opp for opp in all_opps if opp.get('assigned_user_id') == broker_id]
                             summarized_data["by_broker"][broker_name] = {
                                 "count": len(broker_opps),

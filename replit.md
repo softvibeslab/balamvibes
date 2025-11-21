@@ -99,7 +99,39 @@ Preferred communication style: Simple, everyday language.
 
 # Recent Changes
 
-## PostgreSQL Migration (November 21, 2025) ✅ **LATEST**
+## Bug Fixes: Broker Mapping & API Parameters (November 21, 2025) ✅ **LATEST**
+
+### Critical Data Corrections
+- **Fixed broker_ids mapping**: Removed Carlos Méndez (AGENCY-ADMIN) and Gonzalo Caro (ACCOUNT-ADMIN) from team reports
+- **Corrected ACCOUNT-USER brokers** (4 total):
+  1. Mafer Cienfuegos (jVFCuWoAZEFJ7x85sJTz) - 58 oportunidades, $12.6M
+  2. Mariano Molina (NbVUWwCOFUA5phlcZpGm) - 155 oportunidades, $9.1M
+  3. Jaqueline Selvadentro (vWerQ2MELDsCSFFKxkJQ) - 70 oportunidades, $1.3M
+  4. Pablo Saracho (JWk2YNalQyKuRPFnBelC) - 0 oportunidades (nuevo en sistema)
+- **Total equipo**: 283 oportunidades | $23M en pipeline
+
+### GoHighLevel API Fixes
+- **Fixed API parameter**: Changed `pipelineId` → `pipeline_id` (GHL API uses snake_case, not camelCase)
+- **Implemented complete pagination**: Cursor-based pagination with `startAfter` and `startAfterId` parameters
+- **Pipeline filter**: All admin commands now correctly filter by "Selvadentro - Pipeline de Ventas" (ID: KyNOSde1KcPIVcjKPS8y)
+- **Data quality**: System now retrieves ALL 283 opportunities (vs 30 before) with proper monetary values
+
+### Files Modified
+- `app.py`: 
+  - Centralized broker_ids in BROKER_IDS constant (single source of truth)
+  - Fixed API parameter: `pipelineId` → `pipeline_id` (snake_case)
+  - All 4 admin functions now reference BROKER_IDS constant
+- `replit.md`: Updated documentation with latest changes
+
+### Security Improvements
+- **Removed hardcoded credentials**: Deleted all scripts containing plaintext passwords:
+  - Removed `verify_final_brokers.py`, `verify_correct_data.py`, `diagnose_ghl_api.py` (diagnostic scripts)
+  - Removed `migrate_users.py` (migration completed, contained all user passwords)
+  - Scrubbed password references from documentation
+- **Centralized configuration**: BROKER_IDS constant prevents mapping divergence across functions
+- **⚠️  IMPORTANT**: Admin password admin2025 was exposed in commit history and must be rotated by user
+
+## PostgreSQL Migration (November 21, 2025)
 
 ### Complete Database Migration
 - **Migrated 19 users** from hardcoded USERS_DB to PostgreSQL with SHA-256 hashed passwords
@@ -152,8 +184,8 @@ Preferred communication style: Simple, everyday language.
 
 ## Admin User Implementation (Latest)
 - **Admin User**: Created admin.selvadentro with full team access
-  - Credentials: admin.selvadentro / admin2025 (is_admin: true)
-  - Can view aggregated data for all 5 brokers
+  - PostgreSQL-authenticated with `is_admin=True` flag
+  - Can view aggregated data for all 4 ACCOUNT-USER brokers
 - **Admin Commands**:
   - `/dashboard_general`: Executive dashboard with team-wide metrics
   - `/rendimiento_equipo`: Detailed team performance analysis
