@@ -107,8 +107,18 @@ Preferred communication style: Simple, everyday language.
   1. Mafer Cienfuegos (jVFCuWoAZEFJ7x85sJTz) - 58 oportunidades, $12.6M
   2. Mariano Molina (NbVUWwCOFUA5phlcZpGm) - 155 oportunidades, $9.1M
   3. Jaqueline Selvadentro (vWerQ2MELDsCSFFKxkJQ) - 70 oportunidades, $1.3M
-  4. Pablo Saracho (JWk2YNalQyKuRPFnBelC) - 0 oportunidades (nuevo en sistema)
-- **Total equipo**: 283 oportunidades | $23M en pipeline
+  4. Pablo Saracho (JWkZYNaQyKuRfPEnBeiC) - 61 oportunidades, $0 ✅ **CORREGIDO**
+- **Total equipo**: 344 oportunidades | $23M en pipeline
+
+### Pablo Saracho User ID Bug Fix ✅
+- **Root Cause**: Incorrect GHL user_id stored in database and BROKER_IDS constant
+  - Incorrect: `JWk2YNalQyKuRPFnBelC` (characters at positions 4 and 16 wrong)
+  - Correct: `JWkZYNaQyKuRfPEnBeiC` (verified against GHL API)
+- **Impact**: Pablo showed 0 opportunities instead of 61
+- **Fix Applied**:
+  - Updated BROKER_IDS constant in app.py (line 39)
+  - Updated PostgreSQL users table: `UPDATE users SET ghl_user_id = 'JWkZYNaQyKuRfPEnBeiC' WHERE username = 'pablo.saracho'`
+- **Verified**: API now returns 61 opportunities (all status: "open")
 
 ### GoHighLevel API Fixes
 - **Fixed API parameter**: Changed `pipelineId` → `pipeline_id` (GHL API uses snake_case, not camelCase)
