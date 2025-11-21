@@ -321,6 +321,64 @@ def detect_keywords(query):
     
     return detected
 
+def classify_user_intent(query, user_name):
+    """Usar Claude para clasificar la intención del usuario de forma inteligente"""
+    anthropic_key = os.environ.get('ANTHROPIC_API_KEY')
+    if not anthropic_key:
+        return None
+    
+    client = Anthropic(api_key=anthropic_key)
+    
+    classification_prompt = f"""Analiza esta pregunta del usuario y extrae la intención y parámetros.
+
+Pregunta: "{query}"
+
+Retorna un JSON con esta estructura (SOLO el JSON, sin explicaciones):
+{{
+  "intent": "sales_report|pipeline_analysis|performance_summary|top_performers|lost_analysis|specific_metric|general_question",
+  "data_needed": ["opportunities", "contacts", "pipeline", "events"],
+  "filters": {{
+    "status": null,  // "won", "lost", "open", null
+    "time_period": null,  // "today", "week", "month", "quarter", "year", "specific_date", null
+    "metric": null  // "quantity", "value", "conversion_rate", "top_n", null
+  }},
+  "suggestions": [
+    "sugerencia 1 basada en la pregunta",
+    "sugerencia 2 actionable"
+  ],
+  "important_values": {{
+    "show_top_n": 5,
+    "focus_on": "broker|team|individual|comparison"
+  }}
+}}"""
+    
+    try:
+        response = client.messages.create(
+            model=DEFAULT_MODEL_STR,
+            max_tokens=1000,
+            messages=[
+                {
+                    "role": "user",
+                    "content": classification_prompt
+                }
+            ]
+        )
+        
+        response_text = response.content[0].text
+        # Extraer JSON del response
+        try:
+            classification = json.loads(response_text)
+            return classification
+        except json.JSONDecodeError:
+            # Si no es JSON válido, intentar extraer el JSON del texto
+            import re
+            json_match = re.search(r'\{.*\}', response_text, re.DOTALL)
+            if json_match:
+                return json.loads(json_match.group())
+            return None
+    except Exception as e:
+        return None
+
 def filter_opportunities_by_month(opportunities, year=None, month=None):
     """Filtrar oportunidades por mes específico usando lastStatusChangeAt (fecha de cierre)"""
     from datetime import datetime
@@ -359,75 +417,86 @@ def filter_opportunities_by_month(opportunities, year=None, month=None):
     
     return filtered
 
-def fetch_ghl_context(ghl_client, keywords, query):
+def fetch_ghl_context(ghl_client, keywords, query, user_name="Usuario"):
     context_data = {}
-    query_lower = query.lower()
     
     try:
-        # Detectar si la consulta es específicamente sobre ventas ganadas/cerradas
-        is_won_query = any(word in query_lower for word in ['ganada', 'ganadas', 'ganado', 'ganados', 'cerrada', 'cerradas', 'cerrado', 'cerrados', 'won', 'venta', 'ventas'])
-        is_lost_query = any(word in query_lower for word in ['perdida', 'perdidas', 'perdido', 'perdidos', 'lost'])
+        # Usar Claude para clasificar la intención inteligentemente
+        classification = classify_user_intent(query, user_name)
         
-        # Detectar si pregunta por un mes específico
-        from datetime import datetime
+        # Si Claude no puede clasificar, usar detección de keywords como fallback
+        if classification:
+            intent = classification.get('intent', 'general_question')
+            filters = classification.get('filters', {})
+            status = filters.get('status')
+            time_period = filters.get('time_period')
+            suggestions = classification.get('suggestions', [])
+            data_needed = classification.get('data_needed', [])
+            
+            # Guardar sugerencias para mostrar después
+            context_data['ai_suggestions'] = suggestions
+            context_data['classification'] = classification
+        else:
+            # Fallback: usar lógica antigua de keywords
+            query_lower = query.lower()
+            is_won_query = any(word in query_lower for word in ['ganada', 'ganadas', 'ganado', 'ganados', 'cerrada', 'cerradas', 'cerrado', 'cerrados', 'won', 'venta', 'ventas'])
+            is_lost_query = any(word in query_lower for word in ['perdida', 'perdidas', 'perdido', 'perdidos', 'lost'])
+            
+            status = 'won' if is_won_query and not is_lost_query else ('lost' if is_lost_query else None)
+            data_needed = keywords
+            suggestions = []
+        
+        # Procesar según intención detectada
         now = datetime.now()
-        target_month = None
-        target_year = now.year
         
-        # Mapeo de nombres de meses a números
-        month_names = {
-            'enero': 1, 'febrero': 2, 'marzo': 3, 'abril': 4,
-            'mayo': 5, 'junio': 6, 'julio': 7, 'agosto': 8,
-            'septiembre': 9, 'octubre': 10, 'noviembre': 11, 'diciembre': 12
-        }
-        
-        # Buscar nombre de mes en la consulta
-        for month_name, month_num in month_names.items():
-            if month_name in query_lower:
-                target_month = month_num
-                break
-        
-        # Detectar "este mes" o "mes actual"
-        is_this_month = any(phrase in query_lower for phrase in ['este mes', 'del mes', 'en el mes', 'mes actual'])
-        if is_this_month and target_month is None:
-            target_month = now.month
-        
-        if 'opportunities' in keywords or 'pipeline' in keywords or 'strategy' in keywords:
-            # Si pregunta por ventas ganadas, filtrar por status="won"
-            if is_won_query and not is_lost_query:
+        # Determinar qué datos obtener
+        if 'opportunities' in data_needed or not data_needed:
+            if status == 'won':
                 won_opps = ghl_client.search_opportunities(status="won", limit=100)
                 if won_opps and not won_opps.get('error'):
                     all_won = won_opps.get('opportunities', won_opps.get('data', []))
                     
-                    # Si pregunta por un mes específico, filtrar
-                    if target_month:
-                        filtered_won = filter_opportunities_by_month(all_won, year=target_year, month=target_month)
+                    # Si tiene período de tiempo, filtrar
+                    if time_period and time_period != 'all':
+                        filtered_won = filter_opportunities_by_month(all_won, year=now.year, month=now.month)
                         context_data['won_opportunities'] = filtered_won
-                        month_names_es = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 
-                                         'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
-                        context_data['filter_info'] = f"Filtrado por: {month_names_es[target_month]} {target_year} ({len(filtered_won)} de {len(all_won)} ventas totales)"
+                        context_data['filter_info'] = f"Filtrado por: {now.strftime('%B %Y')} ({len(filtered_won)} de {len(all_won)} ventas)"
                     else:
                         context_data['won_opportunities'] = all_won
-                        context_data['filter_info'] = f"Todas las ventas históricas ({len(all_won)} ventas)"
-                
-                # También obtener todas para contexto (pero no las envíes si pregunta por mes específico)
-                if not target_month:
-                    all_opps = ghl_client.search_opportunities(limit=100)
-                    if all_opps and not all_opps.get('error'):
-                        context_data['all_opportunities'] = all_opps.get('opportunities', all_opps.get('data', []))
-            # Si pregunta por ventas perdidas
-            elif is_lost_query:
+                        context_data['filter_info'] = f"Total: {len(all_won)} ventas"
+                    
+                    # Calcular métricas
+                    if all_won:
+                        total_value = sum(opp.get('monetaryValue', 0) for opp in all_won)
+                        avg_value = total_value / len(all_won)
+                        context_data['metrics'] = {
+                            'total_count': len(all_won),
+                            'total_value': total_value,
+                            'avg_value': avg_value
+                        }
+            
+            elif status == 'lost':
                 lost_opps = ghl_client.search_opportunities(status="lost", limit=100)
                 if lost_opps and not lost_opps.get('error'):
                     context_data['lost_opportunities'] = lost_opps.get('opportunities', lost_opps.get('data', []))
-            # Si no, obtener todas las oportunidades normalmente
+            
             else:
+                # Obtener todas las oportunidades
                 opps = ghl_client.search_opportunities(limit=100)
                 if opps and not opps.get('error'):
-                    if 'opportunities' in opps:
-                        context_data['opportunities'] = opps['opportunities']
-                    elif 'data' in opps:
-                        context_data['opportunities'] = opps['data']
+                    all_opps = opps.get('opportunities', opps.get('data', []))
+                    context_data['opportunities'] = all_opps
+                    
+                    # Contar por estado
+                    by_status = {}
+                    for opp in all_opps:
+                        s = opp.get('status', 'unknown')
+                        by_status[s] = by_status.get(s, 0) + 1
+                    
+                    context_data['metrics'] = {
+                        'total_opportunities': len(all_opps),
+                        'by_status': by_status
+                    }
         
         if 'pipeline' in keywords or 'strategy' in keywords:
             pipelines = ghl_client.get_pipelines()
