@@ -8,6 +8,8 @@ from typing import Dict, List, Optional, Any, Callable
 from datetime import datetime, timedelta
 from dataclasses import dataclass
 import json
+from ai_intelligence import ConversationAnalyzer, ScriptGenerator, LeadIntelligence
+from campaign_analyzer import CampaignAnalyzer
 
 
 @dataclass
