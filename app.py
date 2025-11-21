@@ -12,6 +12,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import inch
 import io
+from new_ui_sections import show_user_management, show_my_profile, show_chat_history
 
 # <important_code_snippet_instructions>
 # The newest Anthropic model is "claude-sonnet-4-20250514", not "claude-3-7-sonnet-20250219", "claude-3-5-sonnet-20241022" nor "claude-3-sonnet-20240229". 
@@ -1167,6 +1168,8 @@ def create_pdf_report(content, title, user_name):
     return buffer
 
 def show_login_page():
+    db = Database()
+    
     col1, col2, col3 = st.columns([1, 2, 1])
     with col2:
         try:
@@ -1185,17 +1188,24 @@ def show_login_page():
         submit = st.form_submit_button("Iniciar Sesión")
         
         if submit:
-            if username in USERS_DB and USERS_DB[username]["password"] == password:
-                user_data = USERS_DB[username]
+            user_data = db.authenticate_user(username, password)
+            if user_data:
                 st.session_state.logged_in = True
-                st.session_state.username = username
-                st.session_state.name = user_data["name"]
-                st.session_state.is_admin = user_data.get("is_admin", False)
-                st.session_state.ghl_api_token = user_data["ghl_api_token"]
-                st.session_state.ghl_location_id = user_data["ghl_location_id"]
-                st.session_state.ghl_user_id = user_data["ghl_user_id"]
+                st.session_state.user_id = user_data['id']
+                st.session_state.username = user_data['username']
+                st.session_state.email = user_data['email']
+                st.session_state.user_type = user_data['user_type']
+                st.session_state.is_admin = user_data['is_admin']
+                st.session_state.ghl_api_token = user_data['ghl_api_token']
+                st.session_state.ghl_location_id = user_data['ghl_location_id']
+                st.session_state.ghl_user_id = user_data['ghl_user_id']
+                
+                profile = db.get_user_by_id(user_data['id'])
+                st.session_state.name = profile.get('full_name', username) if profile else username
+                
                 st.session_state.messages = []
                 st.session_state.show_welcome = True
+                st.session_state.current_thread_id = None
                 st.rerun()
             else:
                 st.error("❌ Usuario o contraseña incorrectos. Por favor intenta de nuevo.")
@@ -1231,33 +1241,60 @@ def show_chat_interface():
             st.image("attached_assets/selvadentro_logo.png", width=200)
         except:
             st.markdown("### 🌴 Selvadentro")
+        
         st.divider()
         
+        # Menú principal
+        menu_options = ["💬 Chat Balam"]
+        
+        user_type = st.session_state.get('user_type', '')
         is_admin = st.session_state.get('is_admin', False)
         
-        if is_admin:
-            st.header("👑 Panel de Administrador")
-            st.markdown("**Comandos Ejecutivos:**")
-            st.markdown("- `/dashboard_general` - Vista completa del equipo")
-            st.markdown("- `/rendimiento_equipo` - Análisis detallado")
-            st.markdown("- `/kpis_criticos` - KPIs del negocio")
-            st.markdown("- `/top_performers` - Mejores brokers")
-            
-            st.divider()
-            st.markdown("**💡 Sugerencias de Consulta:**")
-            st.markdown("- *¿Cuál es el valor total del pipeline?*")
-            st.markdown("- *¿Qué broker tiene mejor conversión?*")
-            st.markdown("- *¿Cuántas oportunidades tiene cada broker?*")
-            st.markdown("- *¿Qué deals necesitan atención urgente?*")
-            st.markdown("- *Dame un análisis comparativo del equipo*")
+        if user_type in ['ACCOUNT-ADMIN', 'AGENCY-ADMIN', 'ADMIN']:
+            menu_options.append("👥 Gestión de Usuarios")
+        
+        menu_options.append("👤 Mi Perfil")
+        menu_options.append("📜 Historial de Conversaciones")
+        
+        selected_menu = st.selectbox("🗂️ Menú", menu_options, label_visibility="collapsed")
+        
+        st.divider()
+        
+        # Si no es Chat, mostrar el contenido en la sección principal
+        if selected_menu == "👥 Gestión de Usuarios":
+            st.session_state.show_section = "user_management"
+        elif selected_menu == "👤 Mi Perfil":
+            st.session_state.show_section = "my_profile"
+        elif selected_menu == "📜 Historial de Conversaciones":
+            st.session_state.show_section = "chat_history"
         else:
-            st.header("⚡ Acciones Rápidas")
-            st.markdown("**Comandos Disponibles:**")
-            st.markdown("- `/estrategia` - Plan diario")
-            st.markdown("- `/resumen` - Resumen actual")
-            st.markdown("- `/resumen_semanal` - Resumen semanal")
-            st.markdown("- `/top_leads` - Top guardianes")
-            st.markdown("- `/eventos_hoy` - Agenda del día")
+            st.session_state.show_section = "chat"
+        
+        # Sidebar para chat
+        if st.session_state.get('show_section') == 'chat':
+            if is_admin:
+                st.header("👑 Panel de Administrador")
+                st.markdown("**Comandos Ejecutivos:**")
+                st.markdown("- `/dashboard_general` - Vista completa del equipo")
+                st.markdown("- `/rendimiento_equipo` - Análisis detallado")
+                st.markdown("- `/kpis_criticos` - KPIs del negocio")
+                st.markdown("- `/top_performers` - Mejores brokers")
+                
+                st.divider()
+                st.markdown("**💡 Sugerencias de Consulta:**")
+                st.markdown("- *¿Cuál es el valor total del pipeline?*")
+                st.markdown("- *¿Qué broker tiene mejor conversión?*")
+                st.markdown("- *¿Cuántas oportunidades tiene cada broker?*")
+                st.markdown("- *¿Qué deals necesitan atención urgente?*")
+                st.markdown("- *Dame un análisis comparativo del equipo*")
+            else:
+                st.header("⚡ Acciones Rápidas")
+                st.markdown("**Comandos Disponibles:**")
+                st.markdown("- `/estrategia` - Plan diario")
+                st.markdown("- `/resumen` - Resumen actual")
+                st.markdown("- `/resumen_semanal` - Resumen semanal")
+                st.markdown("- `/top_leads` - Top guardianes")
+                st.markdown("- `/eventos_hoy` - Agenda del día")
         
         st.divider()
         
@@ -1333,6 +1370,20 @@ def show_chat_interface():
     
     st.divider()
     
+    # Mostrar sección correspondiente
+    show_section = st.session_state.get('show_section', 'chat')
+    
+    if show_section == 'user_management':
+        show_user_management()
+        return
+    elif show_section == 'my_profile':
+        show_my_profile()
+        return
+    elif show_section == 'chat_history':
+        show_chat_history()
+        return
+    
+    # Sección de Chat (por defecto)
     ghl_client = GHLClient(
         st.session_state.ghl_api_token,
         st.session_state.ghl_location_id,
